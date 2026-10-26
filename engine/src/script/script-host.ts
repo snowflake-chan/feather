@@ -1,3 +1,4 @@
+import { closeSteps } from '../shutdown';
 import { MuServer, MuServerProtocol } from '@box/mudb/server';
 import { Logger as LegacyLogger, LogMessageSchema } from '@box/utils/logger';
 import { Logger } from 'pino';
@@ -1089,6 +1090,7 @@ export class ScriptHost {
 
   // start running a user script
   public async start() {
+    if (this._closePromise) throw new Error('script host is closing or closed');
     if (this._state.script.runSemaphore.counter > 0) {
       this.logger.info(`Start called while script already running.`);
       return;
@@ -1150,43 +1152,33 @@ export class ScriptHost {
   }
 
   // stop all running scripts
-  public async close() {
+  private _closePromise?: Promise<void>;
+
+  public close(): Promise<void> {
+    if (this._closePromise) return this._closePromise;
     this._closing = true;
-    // Map shutdown must not wait for a user script that is stuck in a tick.
-    try {
-      (this.scriptServer as ScriptServer & { terminateWorkers?: () => void }).terminateWorkers?.();
-    } catch {
-      // Best effort; the script server close below also tears down workers.
-    }
-    await this.stop();
-    this.onConsoleLog.unsubAll();
-    this.onConsoleClear.unsubAll();
-    this.onException.unsubAll();
-    this.onScriptCrash.unsubAll();
-    try {
-      this.scriptServer.close();
-    } catch (error) {
-      this.logger.warn(
-        `script server close failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    try {
-      this.muServer.destroy();
-      const muServer: any = this.muServer;
-      muServer.protocols = [];
-      muServer._protocolSpecs = [];
-    } catch (error) {
-      this.logger.warn(
-        `script mu server close failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    try {
-      await this.storage.close();
-    } catch (error) {
-      this.logger.warn(
-        `script storage close failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    this._closePromise = closeSteps([
+      { name: 'terminate script workers', close: () => this.scriptServer.terminateWorkers?.() },
+      { name: 'stop script', close: () => this.stop() },
+      { name: 'script events', close: () => {
+        this.onConsoleLog.unsubAll();
+        this.onConsoleClear.unsubAll();
+        this.onException.unsubAll();
+        this.onScriptCrash.unsubAll();
+      } },
+      { name: 'script transport', close: () => this.scriptServer.close() },
+      { name: 'script worker exit', close: () => this.scriptServer.waitForWorkers?.() },
+      { name: 'script network', close: () => {
+        try { this.muServer.destroy(); }
+        finally {
+          const muServer: any = this.muServer;
+          muServer.protocols = [];
+          muServer._protocolSpecs = [];
+        }
+      } },
+      { name: 'script storage', close: () => this.storage.close(), timeoutMs: 3000 },
+    ]);
+    return this._closePromise;
   }
 
   public async stop() {

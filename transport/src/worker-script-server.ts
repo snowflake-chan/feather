@@ -59,13 +59,22 @@ export class WorkerScriptServer implements ScriptServer {
 
   private _closing = false;
 
+  private _terminations = new Map<NodeWorker, Promise<number>>();
+
   public terminateWorkers() {
     for (const worker of this._workers) {
-      try {
-        worker.terminate();
-      } catch (e) {}
+      if (this._terminations.has(worker)) continue;
+      const termination = worker.terminate();
+      // Keep failures observable through waitForWorkers without unhandled rejections.
+      termination.catch(() => {});
+      this._terminations.set(worker, termination);
     }
-    this._workers.clear();
+  }
+
+  public async waitForWorkers(): Promise<void> {
+    const pending = Array.from(this._terminations.entries());
+    await Promise.all(pending.map(([, task]) => task));
+    for (const [worker] of pending) this._terminations.delete(worker);
   }
 
   public close() {
@@ -75,6 +84,7 @@ export class WorkerScriptServer implements ScriptServer {
   }
 
   public async launch(_script: unknown, _module: unknown): Promise<void> {
+    if (this._closing) throw new Error('script server is closed');
     const limitMb = this._options.memoryLimitMb;
     const bounded = typeof limitMb === 'number' && Number.isFinite(limitMb) && limitMb > 0;
     const worker = new NodeWorker(this._options.workerEntry, {

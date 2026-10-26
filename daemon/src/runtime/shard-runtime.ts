@@ -14,6 +14,7 @@ export interface ShardMapState {
   spec: MapSpec;
   port?: number;
   ready: boolean;
+  cleanupPending?: boolean;
   error?: string;
   stats?: MapStats;
 }
@@ -48,7 +49,8 @@ export class ShardRuntime {
   private _usage?: ShardUsage;
   private _usageAt = 0;
   private readonly _mapReadyWaiters = new Map<string, { resolve: (port: number) => void; reject: (error: Error) => void }>();
-  private readonly _mapStopWaiters = new Map<string, { resolve: () => void; reject: (error: Error) => void }>();
+  private _stopSeq = 0;
+  private readonly _mapStopWaiters = new Map<string, { requestId: number; resolve: () => void; reject: (error: Error) => void }>();
   private _execSeq = 0;
   private readonly _execWaiters = new Map<number, { resolve: (value: string) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
 
@@ -177,9 +179,8 @@ export class ShardRuntime {
 
   public async addMap(spec: MapSpec, timeoutMs = 30_000): Promise<number> {
     if (!this._worker) throw new Error('shard not started');
-    if (!this.maps.has(spec.id)) {
-      this.maps.set(spec.id, { spec, ready: false });
-    }
+    if (this.maps.has(spec.id)) throw new Error(`map still exists or cleanup is incomplete: ${spec.id}`);
+    this.maps.set(spec.id, { spec, ready: false });
     const port = new Promise<number>((resolve, reject) => {
       let timer: NodeJS.Timeout | undefined;
       // 包一层，保证 waiter 被兑现时把超时定时器清掉。否则它会晚 30s 再触发，
@@ -208,26 +209,27 @@ export class ShardRuntime {
     const state = this.maps.get(id);
     if (!state) return;
     if (!this._worker) throw new Error('shard not started');
+    if (this._mapStopWaiters.has(id)) throw new Error(`stop already in progress: ${id}`);
+    state.cleanupPending = true;
+    state.ready = false;
+    const requestId = ++this._stopSeq;
     let timer: NodeJS.Timeout | undefined;
     const stopped = new Promise<void>((resolve, reject) => {
-      this._mapStopWaiters.set(id, { resolve, reject });
-      timer = setTimeout(() => {
-        this._mapStopWaiters.delete(id);
-        reject(new Error(`stop map timeout: ${id}`));
-      }, timeoutMs);
+      this._mapStopWaiters.set(id, { requestId, resolve, reject });
+      timer = setTimeout(() => reject(new Error(`stop map timeout: ${id}`)), timeoutMs);
       timer.unref();
     });
-    this._worker.postMessage({ type: 'stopMap', id });
     try {
+      this._worker.postMessage({ type: 'stopMap', id, requestId });
       await stopped;
-    } finally {
-      clearTimeout(timer);
-      // 不管成功还是超时，shard 侧都不能再认为这张图是活的。
-      // 超时后如果留着旧 port，下一次 start 会读到它并报 running —— 也就是
-      // 「幽灵 running」：status 说在跑，实际图早没了，再 stop 又要等一个超时。
-      state.ready = false;
       state.port = undefined;
       this.maps.delete(id);
+    } catch (error) {
+      state.error = error instanceof Error ? error.message : String(error);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      this._mapStopWaiters.delete(id);
     }
   }
 
@@ -283,15 +285,21 @@ export class ShardRuntime {
         this._options.onMapReady?.(this.shardId, String(message.id), Number(message.port));
         break;
       }
-      case 'mapStopped': {
-        const state = this.maps.get(String(message.id));
-        if (state) state.ready = false;
-        const waiter = this._mapStopWaiters.get(String(message.id));
-        if (waiter) {
-          this._mapStopWaiters.delete(String(message.id));
+      case 'mapStopped':
+      case 'mapStopFailed': {
+        const id = String(message.id);
+        const waiter = this._mapStopWaiters.get(id);
+        // An expired request must not complete a later stop (or a new run).
+        if (!waiter || waiter.requestId !== Number(message.requestId)) break;
+        if (message.type === 'mapStopFailed') {
+          const error = String(message.error);
+          const state = this.maps.get(id);
+          if (state) state.error = error;
+          waiter.reject(new Error(error));
+        } else {
           waiter.resolve();
+          this._options.onMapStopped?.(this.shardId, id);
         }
-        this._options.onMapStopped?.(this.shardId, String(message.id));
         break;
       }
       case 'mapError': {

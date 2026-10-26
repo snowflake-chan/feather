@@ -1,3 +1,4 @@
+import { closeSteps } from './shutdown';
 import { MuServer } from '@box/mudb/server';
 import { ModerationClient } from './moderation/moderation-client';
 import { MuScheduler } from '@box/mudb/scheduler/scheduler';
@@ -524,40 +525,40 @@ export class GameServer {
     this._disposers.push(dispose);
   }
 
-  public async close() {
-    if (this._closed) return;
+  private _closePromise?: Promise<void>;
+
+  public close(): Promise<void> {
+    if (this._closePromise) return this._closePromise;
     this._closed = true;
-    this.scheduler.clearInterval(this._loopInterval);
-    while (this._disposers.length > 0) {
-      const dispose = this._disposers.pop()!;
-      try {
-        await dispose();
-      } catch (error) {
-        this.state.logger.warn(
-          `game server disposer failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    await this.script.close();
-    try {
-      this.webSocket.close();
-    } catch (error) {
-      this.state.logger.warn(
-        `backend socket close failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    this.server.destroy();
-    // Drop protocol handlers (GameAdminServer etc.) so they cannot retain this server.
-    const server: any = this.server;
-    server.protocols = [];
-    server._protocolSpecs = [];
-    this.onReady.unsubAll();
-    this.onPoll.unsubAll();
-    this.onTick.unsubAll();
-    this.state.logger.info('game server closed');
+    this._closePromise = Promise.resolve().then(async () => {
+      await closeSteps([
+        { name: 'tick', close: () => this.scheduler.clearInterval(this._loopInterval) },
+        ...this._disposers.splice(0).reverse().map((dispose, i) => ({
+          name: `game disposer ${i}`, close: dispose,
+        })),
+        { name: 'script host', close: () => this.script.close(), timeoutMs: 6000 },
+        { name: 'backend socket', close: () => this.webSocket.close() },
+        { name: 'game network', close: () => {
+          try { this.server.destroy(); }
+          finally {
+            const server: any = this.server;
+            server.protocols = [];
+            server._protocolSpecs = [];
+          }
+        } },
+        { name: 'game events', close: () => {
+          this.onReady.unsubAll();
+          this.onPoll.unsubAll();
+          this.onTick.unsubAll();
+        } },
+      ]);
+      this.state.logger.info('game server closed');
+    });
+    return this._closePromise;
   }
 
   public start() {
+    if (this._closed) return Promise.reject(new Error('game is closing or closed'));
     // FIXME: need to wait until script has started
     return new Promise<void>((resolve) => {
       this.server.start({
@@ -595,6 +596,7 @@ export class GameServer {
       play: boolean;
     },
   ) {
+    if (this._closed) throw new Error('game is closing or closed');
     const { skipVoxels, play } = options;
 
     const project = HotProjectSchema.clone(_project);

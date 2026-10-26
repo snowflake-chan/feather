@@ -111,7 +111,12 @@ export class SQLJSDB implements CommonDatabase {
   }
 
   public close(spec: { onSuccess: () => void; onError: (err: Error) => void }) {
-    // TODO
-    this.db.close();
+    try {
+      this.db.close();
+    } catch (error) {
+      spec.onError(error instanceof Error ? error : new Error(String(error)));
+      return;
+    }
+    spec.onSuccess();
   }
 }

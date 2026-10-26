@@ -1,3 +1,4 @@
+import { closeSteps } from '../shutdown';
 import {
   CommonSQL,
   CommonDatabase,
@@ -387,27 +388,26 @@ export class StorageController {
   }
 
   private resetMutex = new Semaphore(1);
-  public async close() {
-    this._limiters.reset();
-    const db = this.state.storage.db;
-    if (db) {
-      this.state.storage.db = null;
-      await new Promise<void>((resolve) => {
-        db.close({
-          onSuccess: () => resolve(),
-          onError: () => resolve(),
+  private _closePromise?: Promise<void>;
+  public close(): Promise<void> {
+    if (this._closePromise) return this._closePromise;
+    this._closePromise = closeSteps([
+      { name: 'storage limiters', close: () => this._limiters.reset() },
+      { name: 'legacy database', close: async () => {
+        const db = this.state.storage.db;
+        if (!db) return;
+        await new Promise<void>((resolve, reject) => {
+          db.close({ onSuccess: () => resolve(), onError: () => reject(new Error('database close failed')) });
         });
-      });
-    }
-    try {
-      await this.dbServer.close();
-    } catch (error) {
-      this.state.logger.warn(
-        `data storage close failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    this._dbServerReady = undefined;
-  }
+        this.state.storage.db = null;
+      } },
+      { name: 'data storage', close: async () => {
+        await this.dbServer.close();
+        this._dbServerReady = undefined;
+      } },
+    ]);
+    return this._closePromise;
+  };
 
   public async reset() {
     await this.resetMutex.p();

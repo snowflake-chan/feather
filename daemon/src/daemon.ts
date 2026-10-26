@@ -265,6 +265,10 @@ export class Daemon implements DaemonHandle {
     if (record.status.state === 'sealed' || record.spec.sealed) {
       throw new DaemonError('INSTANCE_SEALED', `instance is sealed: ${id}`);
     }
+    const previousShard = record.shardId ? this._shards.get(record.shardId) : undefined;
+    if (previousShard?.maps.get(id)?.cleanupPending) {
+      throw new DaemonError('CLEANUP_INCOMPLETE', `cleanup incomplete for ${id}; recover the shard before starting`);
+    }
     if (record.status.state === 'running') {
       return this._doneOperation('start', id);
     }
@@ -340,6 +344,7 @@ export class Daemon implements DaemonHandle {
       }
       return operation;
     } catch (error) {
+      record.status.runtimePort = undefined;
       record.status.state = 'error';
       record.status.error = error instanceof Error ? error.message : String(error);
       operation.state = 'error';
@@ -702,7 +707,9 @@ export class Daemon implements DaemonHandle {
   }
 
   private _leastLoadedShard(): ShardRuntime | undefined {
-    return Array.from(this._shards.values()).sort((a, b) => a.maps.size - b.maps.size)[0];
+    return Array.from(this._shards.values())
+      .filter(shard => !Array.from(shard.maps.values()).some(state => state.cleanupPending))
+      .sort((a, b) => a.maps.size - b.maps.size)[0];
   }
 
   /**
@@ -828,7 +835,13 @@ export class Daemon implements DaemonHandle {
         for (const targetRecord of this._records.values()) {
           if (targetRecord.shardId !== sid) continue;
           const state = targetRecord.status.state;
-          if (state !== 'running' && state !== 'starting') continue;
+          const restart = state === 'running' || state === 'starting';
+          if (!restart && state !== 'error' && state !== 'stopping') {
+            targetRecord.shardId = undefined;
+            targetRecord.status.shardId = undefined;
+            continue;
+          }
+          targetRecord.status.runtimePort = undefined;
           targetRecord.status.state = 'error';
           targetRecord.status.error = `shard exited ${code}`;
           targetRecord.status.port = undefined;
@@ -836,7 +849,7 @@ export class Daemon implements DaemonHandle {
           // shard 已经没了，别让记录继续指向一个不存在的 id
           targetRecord.shardId = undefined;
           targetRecord.status.shardId = undefined;
-          affected.push(targetRecord.spec.id);
+          if (restart) affected.push(targetRecord.spec.id);
         }
         this._shards.delete(sid);
         for (const id of affected) this._scheduleRestart(id, code);

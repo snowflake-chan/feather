@@ -8,6 +8,7 @@ import { WorkerScriptServer } from '@feather/transport/worker-script-server';
 import type { MapSpec } from '../contract';
 import { buildMapConfig, resolveMapPaths } from './config';
 import { collectStats } from './stats';
+import { stopMapHandle, type ShutdownHandle } from './map-shutdown';
 
 interface ShardWorkerData {
   shardId: string;
@@ -16,7 +17,7 @@ interface ShardWorkerData {
   contentArena?: { data: SharedArrayBuffer; index: SharedArrayBuffer; control: SharedArrayBuffer };
 }
 
-interface MapHandle {
+interface MapHandle extends ShutdownHandle {
   spec: MapSpec;
   result: Awaited<ReturnType<typeof startServer>>;
   startedAt: number;
@@ -68,6 +69,10 @@ function send(message: unknown) {
 }
 
 async function startMap(spec: MapSpec) {
+  if (handles.has(spec.id)) {
+    send({ type: 'mapError', id: spec.id, error: `map still exists or cleanup is incomplete: ${spec.id}` });
+    return;
+  }
   let scriptServer: WorkerScriptServer | undefined;
   try {
     const base = await getConfig();
@@ -116,84 +121,8 @@ async function startMap(spec: MapSpec) {
   }
 }
 
-/** 只等这么久，到点就当它关完了。 */
-function deadline(ms: number) {
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref();
-  });
-}
-
-async function stopMap(id: string) {
-  const handle = handles.get(id);
-  if (!handle) {
-    send({ type: 'mapStopped', id });
-    return;
-  }
-  handles.delete(id);
-  // 关图不能无限等：卡住的是用户脚本或某条没断的 RPC，而 daemon 那边 30s 就超时。
-  // 一旦超时，daemon 会认为这张图还活着（旧端口），下一次 start 会报 running 但图已经没了。
-  // 所以这里给 close 也设一个上限，保证 ack 一定会发出去。
-  try {
-    await Promise.race([
-      handle.result.game.close(),
-      deadline(CLOSE_DEADLINE_MS).then(() => {
-        console.error(
-          `[shard ${data.shardId}] map ${id} close exceeded ${CLOSE_DEADLINE_MS}ms; acking anyway`,
-        );
-      }),
-    ]);
-  } catch (error) {
-    send({
-      type: 'mapError',
-      id,
-      error: `close: ${error instanceof Error ? error.message : String(error)}`,
-    });
-  }
-  const httpServer = handle.result.httpServer as typeof handle.result.httpServer & {
-    closeAllConnections?: () => void;
-    closeIdleConnections?: () => void;
-  };
-  // A connected player keeps an HTTP keep-alive socket open. Node's
-  // httpServer.close() then waits forever for that connection, so the daemon
-  // never receives mapStopped and restart times out on the first attempt.
-  try {
-    httpServer.closeAllConnections?.();
-    httpServer.closeIdleConnections?.();
-    // closeAllConnections() does not destroy sockets upgraded to WebSocket.
-    // Those are the exact sockets kept alive by a connected player.
-    const connections = (httpServer as any)._connections;
-    if (connections && typeof connections.forEach === 'function') {
-      for (const socket of connections) {
-        try {
-          socket.destroy();
-        } catch {
-          // already gone
-        }
-      }
-    }
-  } catch {
-    // Best effort; close() below still runs.
-  }
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 1000);
-    timer.unref();
-    try {
-      httpServer.close(() => {
-        clearTimeout(timer);
-        resolve();
-      });
-    } catch {
-      clearTimeout(timer);
-      resolve();
-    }
-  });
-  try {
-    handle.result.scriptServer.close();
-  } catch {
-    // GameServer.close already tears down the script host.
-  }
-  send({ type: 'mapStopped', id });
+function stopMap(id: string, requestId?: number) {
+  return stopMapHandle(handles, id, requestId, send, CLOSE_DEADLINE_MS);
 }
 
 async function main() {
@@ -204,6 +133,7 @@ async function main() {
 
   const statsTimer = setInterval(() => {
     for (const [id, handle] of handles) {
+      if (handle.closing) continue;
       const collected = collectStats({
         game: handle.result.game,
         startedAt: handle.startedAt,
@@ -223,7 +153,7 @@ async function main() {
 
   messagePort.on('message', (message: any) => {
     if (message?.type === 'stopMap') {
-      void stopMap(String(message.id));
+      void stopMap(String(message.id), Number(message.requestId));
       return;
     }
     if (message?.type === 'addMap') {
@@ -234,7 +164,7 @@ async function main() {
       const id = String(message.id);
       const requestId = Number(message.requestId);
       const handle = handles.get(id);
-      if (!handle) {
+      if (!handle || handle.closing) {
         send({ type: 'execResult', id, requestId, error: `map is not running: ${id}` });
         return;
       }

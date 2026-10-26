@@ -27,6 +27,7 @@
     "build:assets": "node -r @swc-node/register --max-old-space-size=4096 scripts/index.ts",
     "typecheck": "tsc -p tsconfig.json --emitDeclarationOnly",
     "check:sqlite-storage": "node -r @swc-node/register scripts/check-sqlite-data-storage.ts && node -r @swc-node/register scripts/regression-sqlite-ticket-lock.ts",
+    "check:shutdown": "node -r @swc-node/register scripts/regression-shutdown.ts",
     "check:game-close": "node -r @swc-node/register scripts/check-game-close.ts",
     "check:two-games": "node -r @swc-node/register scripts/check-two-games.ts",
     "check:gc": "node --expose-gc -r @swc-node/register scripts/check-gc.ts",
@@ -113,6 +114,10 @@
     "./content-arena": {
       "types": "./dist/src/content-arena.d.ts",
       "require": "./dist/src/content-arena.js"
+    },
+    "./shutdown": {
+      "types": "./dist/src/shutdown.d.ts",
+      "require": "./dist/src/shutdown.js"
     }
   },
   "typesVersions": {
@@ -131,6 +136,9 @@
       ],
       "content-arena": [
         "dist/src/content-arena.d.ts"
+      ],
+      "shutdown": [
+        "dist/src/shutdown.d.ts"
       ]
     }
   }

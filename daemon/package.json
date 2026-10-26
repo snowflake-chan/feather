@@ -47,7 +47,8 @@
     "check:daemon": "node dist/check-daemon.js",
     "check:content-arena": "node dist/check-content-arena.js",
     "check:restart": "node dist/check-restart.js",
-    "check:workspace": "node dist/check-workspace.js"
+    "check:workspace": "node dist/check-workspace.js",
+    "check:shutdown": "node dist/check-shutdown.js"
   },
   "dependencies": {
     "feather-engine": "workspace:*",

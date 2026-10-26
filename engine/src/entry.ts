@@ -1,6 +1,7 @@
 import fs from 'fs';
 import crypto from 'crypto';
 import http from 'http';
+import { trackHttpConnections } from './shutdown';
 import https from 'https';
 import { AddressInfo } from 'net';
 import os from 'os';
@@ -761,6 +762,7 @@ export async function startServer(
   const httpServer = isHttps
     ? https.createServer(httpsConfig!, httpHandler)
     : http.createServer(httpHandler);
+  trackHttpConnections(httpServer);
 
   // links
   const frameskipsManager = new FrameskipsManager(3);
