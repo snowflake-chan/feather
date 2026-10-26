@@ -7,9 +7,13 @@ import type { ListPageOptions } from '@box/schema/api/js/storage';
 import type { Logger } from '@box/utils/logger';
 import type { CommonGameDataServer, ReturnValue, TableType } from './types';
 
-type Ticket = {
+type KeyLock = {
   identity: string;
-  release: () => void;
+  owner: string;
+  release: () => Promise<void>;
+};
+
+type Ticket = KeyLock & {
   timeout: ReturnType<typeof setTimeout>;
 };
 
@@ -50,7 +54,7 @@ function freshVersion() {
  * 和 LocalDataStorage 的语义一致，但用 SQLite（WAL）而不是整表 JSON 重写：
  * - 单文件、事务、prepared statement
  * - current + history 两套记录
- * - ticket/lock 语义与 LocalDataStorage 对齐（进程内）
+ * - 数据库租约锁协调跨对象、跨进程的 ticket；RPC 之间不持有写事务
  *
  * 注意：单进程/同机多进程可用；不要放网络文件系统。
  */
@@ -61,10 +65,11 @@ export class SqliteDataStorage implements CommonGameDataServer {
   private readonly mode: string;
   private readonly lockTimeoutMs: number;
   private readonly logger: Logger;
-  private readonly queues = new Map<string, Promise<void>>();
+  private readonly pendingTickets = new Set<string>();
   private readonly tickets = new Map<string, Ticket>();
   private db!: DatabaseSync;
   private connected = false;
+  private connecting?: Promise<void>;
 
   constructor(options: SqliteDataStorageOptions) {
     this.root = options.path === ':memory:' ? ':memory:' : path.resolve(options.path);
@@ -77,50 +82,69 @@ export class SqliteDataStorage implements CommonGameDataServer {
 
   async connect() {
     if (this.connected) return;
+    if (!this.connecting) this.connecting = this.openConnection();
+    try {
+      await this.connecting;
+    } finally {
+      this.connecting = undefined;
+    }
+  }
+
+  private async openConnection() {
     if (this.root !== ':memory:') {
       fs.mkdirSync(path.dirname(this.root), { recursive: true });
     }
     this.db = new DatabaseSync(this.root);
-    this.db.exec('PRAGMA journal_mode = WAL;');
-    this.db.exec('PRAGMA busy_timeout = 5000;');
-    this.db.exec('PRAGMA synchronous = NORMAL;');
-    this.db.exec('PRAGMA foreign_keys = ON;');
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS records (
-        db_type TEXT NOT NULL,
-        namespace TEXT NOT NULL,
-        mode TEXT NOT NULL,
-        table_name TEXT NOT NULL,
-        key TEXT NOT NULL,
-        value TEXT,
-        version TEXT,
-        create_time INTEGER,
-        update_time INTEGER,
-        PRIMARY KEY (db_type, namespace, mode, table_name, key)
-      );
-      CREATE TABLE IF NOT EXISTS history (
-        db_type TEXT NOT NULL,
-        namespace TEXT NOT NULL,
-        mode TEXT NOT NULL,
-        table_name TEXT NOT NULL,
-        key TEXT NOT NULL,
-        version TEXT NOT NULL,
-        value TEXT NOT NULL,
-        create_time INTEGER NOT NULL,
-        update_time INTEGER NOT NULL,
-        PRIMARY KEY (db_type, namespace, mode, table_name, key, version)
-      );
-      CREATE TABLE IF NOT EXISTS tables (
-        db_type TEXT NOT NULL,
-        namespace TEXT NOT NULL,
-        mode TEXT NOT NULL,
-        table_name TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        PRIMARY KEY (db_type, namespace, mode, table_name)
-      );
-      CREATE INDEX IF NOT EXISTS records_lookup
-        ON records (db_type, namespace, mode, table_name, key);
-    `);
+    try {
+      await this.retryBusy(() => this.db.exec('PRAGMA journal_mode = WAL;'));
+      await this.retryBusy(() => this.db.exec('PRAGMA busy_timeout = 0;'));
+      await this.retryBusy(() => this.db.exec('PRAGMA synchronous = NORMAL;'));
+      await this.retryBusy(() => this.db.exec('PRAGMA foreign_keys = ON;'));
+      await this.retryBusy(() => this.db.exec(`
+        CREATE TABLE IF NOT EXISTS storage_key_locks (
+          identity TEXT PRIMARY KEY,
+          owner TEXT NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS records (
+          db_type TEXT NOT NULL,
+          namespace TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          table_name TEXT NOT NULL,
+          key TEXT NOT NULL,
+          value TEXT,
+          version TEXT,
+          create_time INTEGER,
+          update_time INTEGER,
+          PRIMARY KEY (db_type, namespace, mode, table_name, key)
+        );
+        CREATE TABLE IF NOT EXISTS history (
+          db_type TEXT NOT NULL,
+          namespace TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          table_name TEXT NOT NULL,
+          key TEXT NOT NULL,
+          version TEXT NOT NULL,
+          value TEXT NOT NULL,
+          create_time INTEGER NOT NULL,
+          update_time INTEGER NOT NULL,
+          PRIMARY KEY (db_type, namespace, mode, table_name, key, version)
+        );
+        CREATE TABLE IF NOT EXISTS tables (
+          db_type TEXT NOT NULL,
+          namespace TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          table_name TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (db_type, namespace, mode, table_name)
+        );
+        CREATE INDEX IF NOT EXISTS records_lookup
+          ON records (db_type, namespace, mode, table_name, key);
+      `));
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
     this.connected = true;
     this.logger.log(
       `SQLite data storage ready: ${JSON.stringify({
@@ -134,9 +158,10 @@ export class SqliteDataStorage implements CommonGameDataServer {
   }
 
   async close() {
+    if (this.connecting) await this.connecting;
     for (const ticket of this.tickets.values()) {
       clearTimeout(ticket.timeout);
-      ticket.release();
+      await ticket.release();
     }
     this.tickets.clear();
     if (this.connected) {
@@ -160,6 +185,20 @@ export class SqliteDataStorage implements CommonGameDataServer {
 
   private tableName(table: string) {
     return requireSafeName(table, 'data storage name');
+  }
+
+  private async retryBusy<T>(action: () => T): Promise<T> {
+    const deadline = Date.now() + this.lockTimeoutMs;
+    for (;;) {
+      try {
+        return action();
+      } catch (error) {
+        const code = (error as { errcode?: number }).errcode;
+        // SQLite extended BUSY/LOCKED codes retain the base code in the low byte.
+        if (typeof code !== 'number' || ![5, 6].includes(code & 255) || Date.now() >= deadline) throw error;
+        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      }
+    }
   }
 
   private transaction<T>(action: () => T): T {
@@ -266,70 +305,115 @@ export class SqliteDataStorage implements CommonGameDataServer {
     return next;
   }
 
-  private async acquire(identity: string) {
-    const previous = this.queues.get(identity) || Promise.resolve();
-    let release!: () => void;
-    const current = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const tail = previous.catch(() => undefined).then(() => current);
-    this.queues.set(identity, tail);
-    await previous.catch(() => undefined);
-    return () => {
-      release();
-      if (this.queues.get(identity) === tail) this.queues.delete(identity);
-    };
+  private async acquire(identity: string): Promise<KeyLock> {
+    const owner = randomUUID();
+    const deadline = Date.now() + this.lockTimeoutMs;
+    for (;;) {
+      // A single atomic statement claims a missing/expired lease. Waiting uses
+      // timers, never a SQLite write transaction held across an RPC boundary.
+      const row = await this.retryBusy(() => this.database().prepare(`
+        INSERT INTO storage_key_locks (identity, owner, expires_at) VALUES (?, ?, ?)
+        ON CONFLICT (identity) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+        WHERE storage_key_locks.expires_at <= ?
+        RETURNING owner
+      `).get(identity, owner, Date.now() + this.lockTimeoutMs, Date.now()));
+      if (row) {
+        return {
+          identity, owner,
+          release: async () => {
+            if (!this.connected) return;
+            await this.retryBusy(() => this.database().prepare(
+              'DELETE FROM storage_key_locks WHERE identity = ? AND owner = ?',
+            ).run(identity, owner));
+          },
+        };
+      }
+      if (Date.now() >= deadline) throw new Error('timed out waiting for SQLite storage key lock');
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
   }
 
-  private async withLock<T>(identity: string, action: () => T | Promise<T>) {
-    const release = await this.acquire(identity);
+  // This check must run inside the same BEGIN IMMEDIATE transaction as the
+  // write. An expired owner cannot commit after another process takes over.
+  private checkLock(lock: KeyLock | undefined) {
+    if (!lock) throw new Error('SQLite storage ticket expired');
+    const row = this.database().prepare(
+      'SELECT owner FROM storage_key_locks WHERE identity = ? AND owner = ? AND expires_at > ?',
+    ).get(lock.identity, lock.owner, Date.now());
+    if (!row) throw new Error('SQLite storage ticket expired or lost its key lock');
+  }
+
+  private async withLock<T>(identity: string, action: (lock: KeyLock) => T | Promise<T>) {
+    const lock = await this.acquire(identity);
     try {
-      return await action();
+      return await action(lock);
     } finally {
-      release();
+      await lock.release();
     }
   }
 
   private async beginTicket(ticket: string, identity: string) {
-    if (!ticket || this.tickets.has(ticket)) {
-      throw new Error('invalid or duplicate local storage ticket');
+    if (!ticket || this.tickets.has(ticket) || this.pendingTickets.has(ticket)) {
+      throw new Error('invalid or duplicate SQLite storage ticket');
     }
-    const release = await this.acquire(identity);
-    const timeout = setTimeout(() => {
-      const active = this.tickets.get(ticket);
-      if (!active) return;
-      this.tickets.delete(ticket);
-      active.release();
-    }, this.lockTimeoutMs);
-    timeout.unref();
-    this.tickets.set(ticket, { identity, release, timeout });
+    this.pendingTickets.add(ticket);
+    try {
+      const lock = await this.acquire(identity);
+      const timeout = setTimeout(() => {
+        const active = this.tickets.get(ticket);
+        if (!active) return;
+        this.tickets.delete(ticket);
+        void active.release().catch((error) => this.logger.warn(String(error)));
+      }, this.lockTimeoutMs);
+      timeout.unref();
+      this.tickets.set(ticket, { ...lock, timeout });
+    } finally {
+      this.pendingTickets.delete(ticket);
+    }
   }
 
   private takeTicket(ticket: string, identity: string) {
     const active = this.tickets.get(ticket);
     if (!active || active.identity !== identity) {
-      throw new Error('local storage ticket does not match this key');
+      throw new Error('SQLite storage ticket does not match this key');
     }
     this.tickets.delete(ticket);
     clearTimeout(active.timeout);
-    return active.release;
+    return active;
   }
 
   async createTable(type: TableType, table: string) {
     const db = this.database();
-    db.prepare(
+    await this.retryBusy(() => db.prepare(
       `INSERT INTO tables (db_type, namespace, mode, table_name, created_at)
        VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (db_type, namespace, mode, table_name) DO NOTHING`,
-    ).run(type, this.namespace(type), this.mode, this.tableName(table), Date.now());
+    ).run(type, this.namespace(type), this.mode, this.tableName(table), Date.now()));
   }
 
   async get(type: TableType, table: string, key: string, version?: string, ticket?: string) {
     const identity = this.identity(type, table, key);
-    if (ticket) await this.beginTicket(ticket, identity);
-    return version
-      ? this.readVersion(type, table, key, version)
-      : this.readCurrent(type, table, key);
+    if (!ticket) {
+      return version
+        ? this.readVersion(type, table, key, version)
+        : this.readCurrent(type, table, key);
+    }
+    await this.beginTicket(ticket, identity);
+    try {
+      return await this.retryBusy(() => this.transaction(() => {
+        this.checkLock(this.tickets.get(ticket));
+        return version
+          ? this.readVersion(type, table, key, version)
+          : this.readCurrent(type, table, key);
+      }));
+    } catch (error) {
+      const active = this.tickets.get(ticket);
+      if (active) {
+        this.takeTicket(ticket, identity);
+        await active.release();
+      }
+      throw error;
+    }
   }
 
   async list(type: TableType, table: string, options: ListPageOptions) {
@@ -375,13 +459,16 @@ export class SqliteDataStorage implements CommonGameDataServer {
 
   async set(type: TableType, table: string, key: string, value: unknown, ticket?: string) {
     const identity = this.identity(type, table, key);
-    const write = () => this.transaction(() => this.put(type, table, key, value));
+    const write = (lock: KeyLock) => this.retryBusy(() => this.transaction(() => {
+      this.checkLock(lock);
+      return this.put(type, table, key, value);
+    }));
     if (ticket) {
-      const release = this.takeTicket(ticket, identity);
+      const active = this.takeTicket(ticket, identity);
       try {
-        write();
+        await write(active);
       } finally {
-        release();
+        await active.release();
       }
       return;
     }
@@ -390,8 +477,9 @@ export class SqliteDataStorage implements CommonGameDataServer {
 
   async increment(type: TableType, table: string, key: string, amount: number) {
     const identity = this.identity(type, table, key);
-    return this.withLock(identity, () =>
-      this.transaction(() => {
+    return this.withLock(identity, (lock) =>
+      this.retryBusy(() => this.transaction(() => {
+        this.checkLock(lock);
         const current = this.readCurrent(type, table, key)?.value ?? 0;
         if (typeof current !== 'number') {
           throw new Error('The increment value should be a numeric type.');
@@ -399,14 +487,15 @@ export class SqliteDataStorage implements CommonGameDataServer {
         const next = current + amount;
         this.put(type, table, key, next);
         return next;
-      }),
+      })),
     );
   }
 
   async remove(type: TableType, table: string, key: string, ticket?: string) {
     const identity = this.identity(type, table, key);
-    const remove = () =>
-      this.transaction(() => {
+    const remove = (lock: KeyLock) =>
+      this.retryBusy(() => this.transaction(() => {
+        this.checkLock(lock);
         const previous = this.readCurrent(type, table, key);
         if (previous) {
           this.database()
@@ -425,13 +514,13 @@ export class SqliteDataStorage implements CommonGameDataServer {
             );
         }
         return previous;
-      });
+      }));
     if (ticket && this.tickets.has(ticket)) {
-      const release = this.takeTicket(ticket, identity);
+      const active = this.takeTicket(ticket, identity);
       try {
-        return remove();
+        return await remove(active);
       } finally {
-        release();
+        await active.release();
       }
     }
     return this.withLock(identity, remove);
@@ -441,7 +530,7 @@ export class SqliteDataStorage implements CommonGameDataServer {
     const db = this.database();
     const tableName = this.tableName(table);
     const namespace = this.namespace(type);
-    this.transaction(() => {
+    await this.retryBusy(() => this.transaction(() => {
       db.prepare(
         `DELETE FROM history WHERE db_type = ? AND namespace = ? AND mode = ? AND table_name = ?`,
       ).run(type, namespace, this.mode, tableName);
@@ -451,6 +540,6 @@ export class SqliteDataStorage implements CommonGameDataServer {
       db.prepare(
         `DELETE FROM tables WHERE db_type = ? AND namespace = ? AND mode = ? AND table_name = ?`,
       ).run(type, namespace, this.mode, tableName);
-    });
+    }));
   }
 }
