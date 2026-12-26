@@ -1,0 +1,9 @@
+packages:
+  - engine
+  - daemon
+  - builder
+  - vendor/*
+onlyBuiltDependencies:
+  - isolated-vm
+  - '@swc/core'
+  - esbuild

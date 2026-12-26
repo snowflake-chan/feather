@@ -1,0 +1,704 @@
+{
+  "empty": [
+    {
+      "node": "v22.23.2",
+      "baseMiB": 62,
+      "daemonReadyMs": 72,
+      "connected": false
+    },
+    {
+      "instances": 1,
+      "startup": [
+        1208
+      ],
+      "scriptMs": [],
+      "joinedMs": [],
+      "threads": 1,
+      "engineHeapsMiB": 58,
+      "heapMiB": [
+        58
+      ],
+      "medianRSS": 178,
+      "peakRSS": 244,
+      "cpuPercent": 6,
+      "minTPS": 15.62,
+      "maxTPS": 15.62,
+      "p95": 1.203541,
+      "p99": 2.116208,
+      "skips": 0,
+      "mainLoopP99": 5.988351
+    },
+    {
+      "instances": 2,
+      "startup": [
+        1088
+      ],
+      "scriptMs": [],
+      "joinedMs": [],
+      "threads": 2,
+      "engineHeapsMiB": 116,
+      "heapMiB": [
+        58,
+        58
+      ],
+      "medianRSS": 142,
+      "peakRSS": 307,
+      "cpuPercent": 7,
+      "minTPS": 15.62,
+      "maxTPS": 15.65,
+      "p95": 1.314417,
+      "p99": 3.700083,
+      "skips": 0,
+      "mainLoopP99": 10.043391
+    },
+    {
+      "instances": 4,
+      "startup": [
+        1206,
+        908
+      ],
+      "scriptMs": [],
+      "joinedMs": [],
+      "threads": 4,
+      "engineHeapsMiB": 232,
+      "heapMiB": [
+        58,
+        58,
+        58,
+        58
+      ],
+      "medianRSS": 246,
+      "peakRSS": 480,
+      "cpuPercent": 16,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "p95": 1.269709,
+      "p99": 2.181875,
+      "skips": 0,
+      "mainLoopP99": 6.942719
+    },
+    {
+      "instances": 8,
+      "startup": [
+        1107,
+        1371,
+        946,
+        938
+      ],
+      "scriptMs": [],
+      "joinedMs": [],
+      "threads": 8,
+      "engineHeapsMiB": 465,
+      "heapMiB": [
+        59,
+        59,
+        58,
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "medianRSS": 303,
+      "peakRSS": 671,
+      "cpuPercent": 18,
+      "minTPS": 15.58,
+      "maxTPS": 15.66,
+      "p95": 1.42525,
+      "p99": 5.396917,
+      "skips": 0,
+      "mainLoopP99": 10.477567
+    },
+    {
+      "stoppedMiB": 61
+    }
+  ],
+  "ivmp": [
+    {
+      "node": "v22.23.2",
+      "baseMiB": 62,
+      "daemonReadyMs": 70,
+      "connected": true
+    },
+    {
+      "instances": 1,
+      "childRSS": [
+        96,
+        96,
+        95,
+        70,
+        72,
+        73
+      ],
+      "startup": [
+        1105
+      ],
+      "scriptMs": [
+        1180
+      ],
+      "joinedMs": [
+        2113
+      ],
+      "threads": 1,
+      "engineHeapsMiB": 57,
+      "heapMiB": [
+        57
+      ],
+      "medianRSS": 143,
+      "peakRSS": 195,
+      "cpuPercent": 5,
+      "minTPS": 15.66,
+      "maxTPS": 15.66,
+      "p95": 1.321375,
+      "p99": 1.7177499999999999,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 6.029311
+    },
+    {
+      "instances": 2,
+      "childRSS": [
+        137,
+        139,
+        138,
+        133,
+        135,
+        136
+      ],
+      "startup": [
+        1069
+      ],
+      "scriptMs": [
+        1094
+      ],
+      "joinedMs": [
+        2108
+      ],
+      "threads": 2,
+      "engineHeapsMiB": 113,
+      "heapMiB": [
+        57,
+        56
+      ],
+      "medianRSS": 197,
+      "peakRSS": 261,
+      "cpuPercent": 8,
+      "minTPS": 15.66,
+      "maxTPS": 15.66,
+      "p95": 1.324625,
+      "p99": 1.5713329999999999,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 5.906431
+    },
+    {
+      "instances": 4,
+      "childRSS": [
+        304,
+        281,
+        256,
+        261,
+        260,
+        262
+      ],
+      "startup": [
+        1068,
+        882
+      ],
+      "scriptMs": [
+        1080,
+        904
+      ],
+      "joinedMs": [
+        2096,
+        1915
+      ],
+      "threads": 4,
+      "engineHeapsMiB": 226,
+      "heapMiB": [
+        57,
+        57,
+        56,
+        56
+      ],
+      "medianRSS": 277,
+      "peakRSS": 416,
+      "cpuPercent": 10,
+      "minTPS": 15.61,
+      "maxTPS": 15.66,
+      "p95": 1.207333,
+      "p99": 1.604291,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 5.844991
+    },
+    {
+      "instances": 8,
+      "childRSS": [
+        592,
+        554,
+        559,
+        547,
+        504,
+        462
+      ],
+      "startup": [
+        1070,
+        885,
+        913,
+        887
+      ],
+      "scriptMs": [
+        1147,
+        912,
+        938,
+        906
+      ],
+      "joinedMs": [
+        2107,
+        1928,
+        1950,
+        1919
+      ],
+      "threads": 8,
+      "engineHeapsMiB": 453,
+      "heapMiB": [
+        58,
+        57,
+        57,
+        56,
+        56,
+        56,
+        56,
+        56
+      ],
+      "medianRSS": 395,
+      "peakRSS": 658,
+      "cpuPercent": 16,
+      "minTPS": 15.59,
+      "maxTPS": 15.67,
+      "p95": 1.042292,
+      "p99": 4.539041999999999,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 6.209535
+    },
+    {
+      "stoppedMiB": 119
+    }
+  ],
+  "nocache": [
+    {
+      "node": "v22.23.2",
+      "baseMiB": 62,
+      "daemonReadyMs": 203,
+      "connected": true
+    },
+    {
+      "instances": 1,
+      "startup": [
+        1241
+      ],
+      "scriptMs": [
+        1259
+      ],
+      "joinedMs": [
+        2289
+      ],
+      "threads": 1,
+      "engineHeapsMiB": 59,
+      "heapMiB": [
+        59
+      ],
+      "medianRSS": 141,
+      "peakRSS": 249,
+      "cpuPercent": 6,
+      "minTPS": 15.59,
+      "maxTPS": 15.59,
+      "p95": 1.290125,
+      "p99": 1.740292,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 5.935103
+    },
+    {
+      "instances": 2,
+      "startup": [
+        1125
+      ],
+      "scriptMs": [
+        1195
+      ],
+      "joinedMs": [
+        2162
+      ],
+      "threads": 2,
+      "engineHeapsMiB": 118,
+      "heapMiB": [
+        59,
+        59
+      ],
+      "medianRSS": 164,
+      "peakRSS": 334,
+      "cpuPercent": 8,
+      "minTPS": 15.59,
+      "maxTPS": 15.65,
+      "p95": 1.353916,
+      "p99": 3.284459,
+      "peakWriteBytes": 3220,
+      "skips": 0,
+      "mainLoopP99": 6.586367
+    },
+    {
+      "instances": 4,
+      "startup": [
+        1061,
+        943
+      ],
+      "scriptMs": [
+        1078,
+        960
+      ],
+      "joinedMs": [
+        2091,
+        1973
+      ],
+      "threads": 4,
+      "engineHeapsMiB": 235,
+      "heapMiB": [
+        60,
+        58,
+        58,
+        58
+      ],
+      "medianRSS": 274,
+      "peakRSS": 471,
+      "cpuPercent": 10,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "p95": 0.972958,
+      "p99": 1.60625,
+      "peakWriteBytes": 3220,
+      "skips": 0,
+      "mainLoopP99": 6.070271
+    },
+    {
+      "instances": 8,
+      "startup": [
+        2407,
+        1041,
+        956,
+        879
+      ],
+      "scriptMs": [
+        2482,
+        1075,
+        973,
+        898
+      ],
+      "joinedMs": [
+        3422,
+        2089,
+        1987,
+        1911
+      ],
+      "threads": 8,
+      "engineHeapsMiB": 469,
+      "heapMiB": [
+        60,
+        59,
+        59,
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "medianRSS": 545,
+      "peakRSS": 818,
+      "cpuPercent": 29,
+      "minTPS": 15.52,
+      "maxTPS": 15.66,
+      "p95": 1.351709,
+      "p99": 7.855124999999999,
+      "peakWriteBytes": 3237,
+      "skips": 2,
+      "mainLoopP99": 6.352895
+    },
+    {
+      "stoppedMiB": 133
+    }
+  ],
+  "old": [
+    {
+      "node": "v22.23.2",
+      "baseMiB": 60,
+      "daemonReadyMs": 0,
+      "connected": true
+    },
+    {
+      "instances": 1,
+      "startup": [
+        1481
+      ],
+      "scriptMs": [
+        1862
+      ],
+      "joinedMs": [
+        2498
+      ],
+      "threads": 1,
+      "engineHeapsMiB": 57,
+      "heapMiB": [
+        57
+      ],
+      "medianRSS": 123,
+      "peakRSS": 229,
+      "cpuPercent": 5,
+      "minTPS": 15.63,
+      "maxTPS": 15.63,
+      "skips": null,
+      "mainLoopP99": 7.397375
+    },
+    {
+      "instances": 2,
+      "startup": [
+        952
+      ],
+      "scriptMs": [
+        1123
+      ],
+      "joinedMs": [
+        1981
+      ],
+      "threads": 2,
+      "engineHeapsMiB": 114,
+      "heapMiB": [
+        57,
+        57
+      ],
+      "medianRSS": 195,
+      "peakRSS": 313,
+      "cpuPercent": 9,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "skips": null,
+      "mainLoopP99": 5.902335
+    },
+    {
+      "instances": 4,
+      "startup": [
+        1020,
+        980
+      ],
+      "scriptMs": [
+        1207,
+        1154
+      ],
+      "joinedMs": [
+        2069,
+        2018
+      ],
+      "threads": 4,
+      "engineHeapsMiB": 229,
+      "heapMiB": [
+        58,
+        57,
+        57,
+        57
+      ],
+      "medianRSS": 324,
+      "peakRSS": 499,
+      "cpuPercent": 17,
+      "minTPS": 15.65,
+      "maxTPS": 15.66,
+      "skips": null,
+      "mainLoopP99": 5.996543
+    },
+    {
+      "instances": 8,
+      "startup": [
+        1010,
+        809,
+        928,
+        821
+      ],
+      "scriptMs": [
+        1317,
+        976,
+        1098,
+        992
+      ],
+      "joinedMs": [
+        2027,
+        1838,
+        1959,
+        1852
+      ],
+      "threads": 8,
+      "engineHeapsMiB": 496,
+      "heapMiB": [
+        58,
+        58,
+        58,
+        57,
+        57,
+        94,
+        57,
+        57
+      ],
+      "medianRSS": 541,
+      "peakRSS": 810,
+      "cpuPercent": 28,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "skips": null,
+      "mainLoopP99": 6.123519
+    },
+    {
+      "stoppedMiB": 122
+    }
+  ],
+  "online": [
+    {
+      "node": "v22.23.2",
+      "baseMiB": 62,
+      "daemonReadyMs": 89,
+      "connected": true
+    },
+    {
+      "instances": 1,
+      "startup": [
+        2196
+      ],
+      "scriptMs": [
+        2213
+      ],
+      "joinedMs": [
+        3202
+      ],
+      "threads": 1,
+      "engineHeapsMiB": 59,
+      "heapMiB": [
+        59
+      ],
+      "medianRSS": 116,
+      "peakRSS": 255,
+      "cpuPercent": 4,
+      "minTPS": 15.63,
+      "maxTPS": 15.63,
+      "p95": 1.321291,
+      "p99": 7.996541,
+      "peakWriteBytes": 3218,
+      "skips": 0,
+      "mainLoopP99": 6.590463
+    },
+    {
+      "instances": 2,
+      "startup": [
+        1166
+      ],
+      "scriptMs": [
+        1184
+      ],
+      "joinedMs": [
+        2199
+      ],
+      "threads": 2,
+      "engineHeapsMiB": 118,
+      "heapMiB": [
+        59,
+        59
+      ],
+      "medianRSS": 147,
+      "peakRSS": 313,
+      "cpuPercent": 5,
+      "minTPS": 15.66,
+      "maxTPS": 15.66,
+      "p95": 1.0027089999999999,
+      "p99": 4.277625,
+      "peakWriteBytes": 3220,
+      "skips": 0,
+      "mainLoopP99": 6.541311
+    },
+    {
+      "instances": 4,
+      "startup": [
+        1123,
+        975
+      ],
+      "scriptMs": [
+        1141,
+        1060
+      ],
+      "joinedMs": [
+        2156,
+        1982
+      ],
+      "threads": 4,
+      "engineHeapsMiB": 235,
+      "heapMiB": [
+        59,
+        59,
+        58,
+        59
+      ],
+      "medianRSS": 183,
+      "peakRSS": 414,
+      "cpuPercent": 10,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "p95": 1.237833,
+      "p99": 6.91625,
+      "peakWriteBytes": 3220,
+      "skips": 0,
+      "mainLoopP99": 8.994815
+    },
+    {
+      "instances": 8,
+      "startup": [
+        1372,
+        1145,
+        1173,
+        1021
+      ],
+      "scriptMs": [
+        1425,
+        1197,
+        1208,
+        1088
+      ],
+      "joinedMs": [
+        2394,
+        2166,
+        2173,
+        2055
+      ],
+      "threads": 8,
+      "engineHeapsMiB": 470,
+      "heapMiB": [
+        60,
+        59,
+        59,
+        59,
+        58,
+        59,
+        58,
+        58
+      ],
+      "medianRSS": 395,
+      "peakRSS": 684,
+      "cpuPercent": 17,
+      "minTPS": 15.59,
+      "maxTPS": 15.66,
+      "p95": 0.886875,
+      "p99": 2.024458,
+      "peakWriteBytes": 3237,
+      "skips": 0,
+      "mainLoopP99": 6.586367
+    },
+    {
+      "stoppedMiB": 118
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "feather",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "scripts": {
+    "build": "pnpm --filter feather-engine build && pnpm --filter @feather/daemon build && mkdir -p bin && cd cli && go build -o ../bin/feather .",
+    "test": "node --no-node-snapshot tests/ivm.mjs && node tests/sqljs.mjs && node tests/backpressure.mjs && node tests/blocked.mjs && pnpm --filter feather-engine check:shutdown && pnpm --filter feather-engine check:sqlite-storage && pnpm test:go && pnpm test:daemon && pnpm test:runtime && node --no-node-snapshot tests/cli.mjs && pnpm test:import && pnpm test:lifecycle && node --no-node-snapshot tests/recovery.mjs",
+    "test:runtime": "node tests/runtime.mjs",
+    "test:idle": "FEATHER_IDLE_TEST_MS=1200000 node tests/runtime.mjs",
+    "bench": "node --no-node-snapshot tests/bench.mjs",
+    "test:go": "(cd sdk && FEATHER_TEST_DAEMON=1 go test -count=1 ./...) && (cd cli && go test ./...)",
+    "test:daemon": "node daemon/dist/check-volume.js && node daemon/dist/check-stats.js && node daemon/dist/check-content-arena.js && node daemon/dist/check-map-config.js && node daemon/dist/check-workspace.js",
+    "test:lifecycle": "node --no-node-snapshot tests/lifecycle.mjs",
+    "test:import": "node --no-node-snapshot tests/import.mjs"
+  },
+  "engines": {
+    "node": ">=22.22 <23"
+  }
+}

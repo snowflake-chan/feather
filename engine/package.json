@@ -1,0 +1,117 @@
+{
+  "name": "feather-engine",
+  "version": "1.0.0",
+  "description": "Feather Play engine with isolated-vm",
+  "license": "ISC",
+  "author": "",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc && rollup -c scripts/script-server/rollup.config.mjs",
+    "check:sqlite-storage": "node -r @swc-node/register scripts/check-sqlite-data-storage.ts && node -r @swc-node/register scripts/regression-sqlite-ticket-lock.ts",
+    "check:shutdown": "node -r @swc-node/register scripts/regression-shutdown.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "1.0.28",
+    "@box/apis": "workspace:0.2.0",
+    "@box/build-system": "workspace:0.3.1",
+    "@box/content-server": "workspace:*",
+    "@box/env": "workspace:~0.3.0",
+    "@box/mudb": "workspace:1.0.4",
+    "@box/schema": "workspace:~0.4.3",
+    "@box/script-api": "workspace:~0.3.0",
+    "@box/utils": "workspace:*",
+    "@box/vb-parser": "workspace:1.0.7",
+    "@box/voxa-project": "workspace:1.3.5",
+    "@openrouter/ai-sdk-provider": "~1.2.5",
+    "agora-access-token": "2.0.4",
+    "ai": "5.0.92",
+    "axios": "1.20.0",
+    "better-sse": "0.16.1",
+    "debug": "4.3.4",
+    "dotenv": "16.0.1",
+    "gl-matrix": "3.4.3",
+    "limiter": "2.1.0",
+    "minimist": "1.2.8",
+    "nanoid": "3.3.18",
+    "pino": "8.19.0",
+    "pino-pretty": "11.0.0",
+    "simplex-noise": "3.0.1",
+    "sql.js": "1.3.0",
+    "tslib": "2.3.1",
+    "typescript": "5.6.3",
+    "uuid": "3.3.2",
+    "ws": "7.5.13",
+    "zod": "4.1.12",
+    "isolated-vm": "6.2.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "28.0.3",
+    "@rollup/plugin-json": "6.1.0",
+    "@rollup/plugin-node-resolve": "16.0.1",
+    "@rollup/plugin-swc": "0.4.0",
+    "@rollup/plugin-typescript": "12.1.2",
+    "@swc-node/register": "1.10.10",
+    "@swc/core": "1.4.13",
+    "@swc/types": "0.1.21",
+    "@types/debug": "4.1.7",
+    "@types/ip": "~1.1.0",
+    "@types/node": "20.16.15",
+    "@types/parse": "3.0.2",
+    "@types/uuid": "~8.3.4",
+    "rollup": "4.59.0",
+    "ts-node": "10.4.0"
+  },
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "require": "./dist/src/index.js"
+    },
+    "./contract": {
+      "types": "./dist/src/engine-contract.d.ts",
+      "require": "./dist/src/engine-contract.js"
+    },
+    "./entry": {
+      "types": "./dist/src/entry.d.ts",
+      "require": "./dist/src/entry.js"
+    },
+    "./config": {
+      "types": "./dist/config/server.d.ts",
+      "require": "./dist/config/server.js"
+    },
+    "./content-arena": {
+      "types": "./dist/src/content-arena.d.ts",
+      "require": "./dist/src/content-arena.js"
+    },
+    "./shutdown": {
+      "types": "./dist/src/shutdown.d.ts",
+      "require": "./dist/src/shutdown.js"
+    },
+    "./ivm": {
+      "types": "./dist/src/ivm.d.ts",
+      "require": "./dist/src/ivm.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "contract": [
+        "dist/src/engine-contract.d.ts"
+      ],
+      "*": [
+        "dist/src/*"
+      ],
+      "entry": [
+        "dist/src/entry.d.ts"
+      ],
+      "config": [
+        "dist/config/server.d.ts"
+      ],
+      "content-arena": [
+        "dist/src/content-arena.d.ts"
+      ],
+      "shutdown": [
+        "dist/src/shutdown.d.ts"
+      ]
+    }
+  }
+}
