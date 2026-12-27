@@ -49,6 +49,7 @@ exports.GameSessionDataSchema = new schema_1.MuStruct({
     name: new schema_1.MuUTF8(''),
     tag: new schema_1.MuVarint(0),
     position: math_schema_1.Vec3Schema,
+    hubSkin: new schema_1.MuBoolean(),
     avatarSkin: player_schema_1.PlayerSkinHashSchema,
     blocklist: new schema_1.MuArray(new schema_1.MuVarint(), Infinity),
     region: new schema_1.MuUTF8('CN'),

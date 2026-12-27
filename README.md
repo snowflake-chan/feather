@@ -50,3 +50,25 @@ curl http://127.0.0.1:3000/instances/demo/api/health-check
 - SDK 创建实例可用 `RestartPolicy` 指定 `no`、`on-failure` 或 `always`，默认 `no`。这些策略仅处理运行中 Worker 意外退出。手动停服会取消排队的重启。
 - `up` 会重新计算本地脚本哈希。更换地图内容后，其他已创建实例继续引用原版本。`load --replace --purge-data` 仅清理旧版地图目录下的 data，不删除 SQLite 卷。
 - 多实例共享内容缓存默认开启，可通过 `FEATHER_CONTENT_ARENA=off` 关闭。共享缓存不包含每个实例独立的脚本状态、引擎堆及 JIT 代码。
+
+## Hub 身份与外观
+
+默认单机模式保留原本的存档 ID，登录 Boxie 后只同步外观。未登录或无法获取外观时继续使用本地形象。
+独立 Play 实例可在启动 daemon 或启动 Boxie 时设置 `FEATHER_ONLINE_MODE=1` 开启正版模式。
+原 `FEATHER_HUB_MULTIPLAYER=1` 兼容为同一开关。外接 daemon 由服务端决定模式。
+开启后只接受新版客户端的有效入服票，Hub 玩家按 `hub:{sub}` 隔离存档，改名不会变更身份。
+旧单机存档保留在原键，切回 0 可访问，不会自动归到首个登录者名下。
+与独立 Player Service 或假管理员模式不能同时启用。网络仍仅监听本机。
+
+1. Boxie 从实例的 `GET /api/server-info` 获取 onlineMode 和本次运行的 audience。
+2. 在线模式下，Boxie 用桌面授权调用 Hub 的 `POST /api/oauth/join`，随后经本机代理在
+   `POST /api/session` 的 `X-Feather-Join` 中携带短期票。游戏页面不接触桌面令牌。
+3. Feather 仅从配置的 `FEATHER_HUB_URL`（默认 https://fe.createbetter.fun）读取 JWKS，
+   校验签名、签发方、目标实例和有效期，原子消费票号。45 秒内只能消费一次，重启实例后旧票失效。
+   撤销 OAuth 授权阻止继续签发，已签发的票在剩余有效期内仍可使用。
+4. 正版模式使用票内已签名的外观。单机模式通过 `X-Feather-Appearance` 获取外观，不能用它登录正版服。
+   实例校验模型内容后通过 `/avatar/m/{hash}` 分发。重新进图时刷新皮肤。
+
+双人回归测试需要先按 feather-hub/apps/api/README.md 启动独立测试 Worker 和 D1，
+然后从 Feather 根目录运行 `node tests/hub-appearance.mjs`。测试创建两个临时账号、两个实例，
+核对跨服、重放、重连、改名、存档与双方收到的皮肤哈希。

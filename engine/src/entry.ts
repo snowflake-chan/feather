@@ -48,6 +48,7 @@ import { Logger } from '@box/utils/logger';
 import { prettySink } from '@box/utils/pretty-log-sink';
 import { BackendSocket } from '../backendSocket';
 import { ServerRuntimeConfig, setInstanceConfig } from '../config/server';
+import { hubPart } from './player/hub-appearance';
 import { BLOCK_INFO_RES } from './assets/block_info';
 import { BackendClientRPCNode } from './backend-rpc-client-node';
 import { createGameServer, HttpRoutes } from './createServer';
@@ -727,6 +728,18 @@ export async function startServer(
       /^\/(engine|avatar|tmp)\//.test(pathname || '')
     ) {
       const fileName = path.basename(pathname!);
+      const part = pathname === '/avatar/m/' + fileName && hubPart(fileName);
+      if (part) {
+        const data = await part.catch(() => null);
+        if (data) {
+          res.writeHead(200, {
+            'Access-Control-Allow-Origin': '*',
+            'Content-Type': 'application/octet-stream',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          });
+          return res.end(data);
+        }
+      }
       // Cloud preview assets frequently keep `.jpeg`/`.png` in the storage
       // key. Older local templates used the bare CID, so retain that fallback.
       const content =

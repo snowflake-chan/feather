@@ -64,6 +64,7 @@ export const GameSessionDataSchema = new MuStruct({
   name: new MuUTF8(''),
   tag: new MuVarint(0),
   position: Vec3Schema,
+  hubSkin: new MuBoolean(),
   avatarSkin: PlayerSkinHashSchema,
   blocklist: new MuArray(new MuVarint(), Infinity),
   region: new MuUTF8('CN'),

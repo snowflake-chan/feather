@@ -109,6 +109,7 @@ export class GameSession implements GameSessionInterface {
     fingerPrint: string,
     region: string,
     deviceHash?: string,
+    hubSkin = false,
   ) {
     const data = GameSessionDataSchema.alloc();
     UserDetailSchema.assign(data.user, userDetail);
@@ -123,6 +124,7 @@ export class GameSession implements GameSessionInterface {
     data.region = region;
     data.deviceHash = deviceHash || "";
 
+    data.hubSkin = hubSkin;
     data.avatarSkin = userDetail.wearing_skins && Object.values(userDetail.wearing_skins).some(Boolean)
       ? userDetail.wearing_skins
       : createDefaultAvatarSkin();

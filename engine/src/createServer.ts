@@ -39,6 +39,8 @@ import { GameServer } from './index';
 import { NetLogServer } from './net-log/server';
 import { startPlayServer } from './play/play-server';
 import type { RuntimeRedisStore } from './redis/runtime-redis';
+import { HubAdmission } from './session/hub-join';
+import { hubAppearance, resolveOutfit, HubProfile } from './player/hub-appearance';
 import { getFakeUser } from './session/fake';
 import { createBuiltInSkin } from './player/built-in-skins';
 import { startPlayerRevocationPoller } from './player/player-revocation-poller';
@@ -308,6 +310,13 @@ export async function createGameServer(spec: {
     }
   }
 
+  const mode = process.env.FEATHER_ONLINE_MODE ?? process.env.FEATHER_HUB_MULTIPLAYER ?? '0';
+  if (!['0','1'].includes(mode)) throw Error('FEATHER_ONLINE_MODE must be 0 or 1');
+  const online = mode === '1' && serverConfig.mode === 'play';
+  if (online && (login === 'admin' || serverConfig.method !== 'local' || process.env.BOX_PLAYER_SERVICE_INTERNAL_URL))
+    throw Error('Hub authentication requires a standalone Play server');
+  const admission = new HubAdmission();
+
   async function initUserData(
     ipAddress: string,
     reqUrl: string,
@@ -315,6 +324,8 @@ export async function createGameServer(spec: {
     fingerPrint: string,
     token: string,
     host: string,
+    appearanceTicket?: string,
+    joined?: HubProfile,
   ) {
     function redirect(location: string) {
       return { redirect: location };
@@ -331,6 +342,7 @@ export async function createGameServer(spec: {
     let sessionData: GameSessionData;
     let userData: GameSessionData['user'];
     let deviceHash = '';
+    let hubSkin = false;
     if (login === 'admin') {
       // fake admin login
       const adminId = (Math.random() * 99999) | 0;
@@ -392,6 +404,24 @@ export async function createGameServer(spec: {
             : 10000001;
         spec.logger.info(`Local player log in: ${localPlayerName} (${localPlayerId})`);
         userData = getFakeUser(localPlayerName, localPlayerId);
+        if (joined) {
+          userData.id = 'hub:' + joined.sub;
+          userData.userKey = userData.id;
+          userData.displayname = joined.name;
+          fingerPrint = userData.id;
+        }
+        if (joined || appearanceTicket) {
+          try {
+            const outfit = joined ? await resolveOutfit(joined) : await hubAppearance(appearanceTicket!);
+            userData.avatar_hash = outfit.avatar;
+            if (outfit.parts) {
+              userData.wearing_skins = outfit.parts;
+              hubSkin = true;
+            }
+          } catch {
+            spec.logger.warn('Hub appearance unavailable, using local appearance');
+          }
+        }
       }
     } else {
       spec.logger.info(`Guest log in.`);
@@ -426,6 +456,7 @@ export async function createGameServer(spec: {
       fingerPrint,
       'CN',
       deviceHash,
+      hubSkin,
     );
 
     // prepare user configuration
@@ -437,6 +468,7 @@ export async function createGameServer(spec: {
     prefetchHashes = prefetchHashes.concat(audioPrefetch.notConfigured);
 
     const config = {
+      hubSkin,
       sessionId: sessionData.sessionId,
       sessionProof: socketServer.issueSessionProof(sessionData.sessionId),
       admin,
@@ -536,6 +568,17 @@ export async function createGameServer(spec: {
     const host = serverConfig.trustProxy
       ? getHeader(req.headers['x-forwarded-host']) || req.headers.host || ''
       : req.headers.host || '';
+    let joined: HubProfile | undefined;
+    const joinToken = getHeader(req.headers['x-feather-join']);
+    if (online) {
+      try {
+        joined = await admission.consume(joinToken || '');
+      } catch {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid_join_token' }));
+        return;
+      }
+    }
     const result = await initUserData(
       requestIP,
       body.reqUrl || req.headers.origin || '',
@@ -543,10 +586,13 @@ export async function createGameServer(spec: {
       body.fingerPrint || '',
       body.auth || '',
       host,
+      getHeader(req.headers['x-feather-appearance']),
+      joined,
     );
 
     res.setHeader('Content-Type', 'application/json');
     if (direct && 'data' in result) {
+      if (result.data?.hubSkin) res.setHeader('X-Feather-Hub-Skin', '1');
       const publicServerURL = getPublicServerURL(req) + '/instances/' + encodeURIComponent(serverConfig.containerName);
       const socketServerUrl = publicServerURL.replace(/^http/, 'ws');
       res.end(
@@ -984,6 +1030,7 @@ export async function createGameServer(spec: {
 
   if (serverConfig.mode === 'play' && serverConfig.directSessionApi) {
     spec.httpRoutes['/api/server-info'] = async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       setPublicCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
@@ -1001,6 +1048,8 @@ export async function createGameServer(spec: {
           name: process.env.BOX_SERVER_NAME || 'BOX 世界',
           engineVersion: process.env.BOX_ENGINE_VERSION || '0.1.1',
           protocolVersion: 1,
+          onlineMode: online,
+          audience: online ? admission.audience : undefined,
           contentId: serverConfig.contentId,
           maxPlayers: serverConfig.playerLimit,
         }),

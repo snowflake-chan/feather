@@ -37,6 +37,7 @@ export class PlayerServer {
         },
         selectBuiltInAvatarSkin: (client, skinId) => {
           const connection = this._state.connections[client.sessionId];
+          if (connection?.sessionData.hubSkin) return;
           const avatarSkin = createBuiltInSkin(skinId);
           if (!connection || !avatarSkin) {
             return;

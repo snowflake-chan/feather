@@ -75,6 +75,7 @@ export declare const GameSessionDataSchema: MuStruct<{
     name: MuUTF8;
     tag: MuVarint;
     position: MuSchema<import("gl-matrix").vec3>;
+    hubSkin: MuBoolean;
     avatarSkin: MuStruct<{
         hips: MuASCII;
         torso: MuASCII;
