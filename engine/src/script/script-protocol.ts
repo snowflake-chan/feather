@@ -173,6 +173,8 @@ export type ScriptKeyframePostTick =
   typeof ScriptKeyframePostTickSchema.identity;
 
 export const ScriptPostTickSchema = new MuStruct({
+  processedTick: new MuVarint(),
+  pendingLeaves: new MuVarint(),
   events: ScriptSentEventSchema,
 
   entityUpdates: ScriptEntityUpdateSchema,

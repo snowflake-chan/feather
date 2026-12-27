@@ -18,10 +18,10 @@ async function cli(...args) {
   });
   return JSON.parse(stdout).data;
 }
-function api(path) {
+function api(path, method = 'GET') {
   return new Promise((resolve, reject) =>
     http
-      .get({ socketPath, path: '/v1/' + path }, (res) => {
+      .get({ socketPath, method, path: '/v1/' + path }, (res) => {
         let body = '';
         res.on('data', (s) => (body += s)).on('end', () => resolve(JSON.parse(body)));
       })
@@ -128,6 +128,59 @@ try {
   await delay(600);
   assert.equal(await evaluate('a', 'globalThis.probeValue'), '123');
   await cli('restart', 'b');
+  await close();
+  // Local login shares a single account. Test admins get independent identities.
+  env.LOGIN = 'admin';
+  await start();
+  await cli('start', 'a');
+  const waitFor = async (expr, expected) => {
+    for (let i = 0; i < 60; i++) {
+      if (await evaluate('a', expr) === expected) return;
+      await delay(50);
+    }
+    assert.equal(await evaluate('a', expr), expected);
+  };
+  for (const mode of ['window', 'stop', 'SIGTERM', 'shutdown']) {
+    const url = (await api('instances/a')).url;
+    await evaluate('a', `
+      globalThis.leaves = [];
+      world.onPlayerLeave(async ({entity}) => {
+        const id = entity.player.name;
+        const index = leaves.push(id);
+        await sleep(150);
+        await storage.getDataStorage("leaves").set("${mode}" + index, id);
+      }); 1`);
+    const clients = [];
+    for (let i = 1; i <= 2; i++) {
+      const socket = await session(url);
+      clients.push(socket);
+      socket.send(Buffer.from([7])); // MuDB Net.join
+      await waitFor('world.querySelectorAll("player").length', String(i));
+    }
+    const ids = await evaluate('a', 'world.querySelectorAll("player").map(e=>e.player.name).sort().join(",")');
+    if (mode === 'window') clients.forEach(socket => socket.terminate());
+    if (mode === 'SIGTERM' || mode === 'shutdown') {
+      if (mode === 'SIGTERM') await close();
+      else {
+        const exited = once(d, 'exit', { signal: AbortSignal.timeout(15000) });
+        await api('shutdown', 'POST');
+        assert.equal((await exited)[0], 0);
+      }
+      await start();
+    } else await cli('stop', 'a');
+    await cli('start', 'a');
+    const returning = await session((await api('instances/a')).url);
+    returning.send(Buffer.from([7]));
+    await waitFor('world.querySelectorAll("player").length', '1');
+    await evaluate('a', `
+      Promise.all([1,2,3].map(i => storage.getDataStorage("leaves").get("${mode}" + i)))
+        .then(rows => globalThis.saved = rows.map(r=>r?.value).filter(v=>v!=null).sort().join(",")); 1`);
+    await waitFor('globalThis.saved', ids);
+    await evaluate('a', 'world.nextPlayerLeave().then(()=>globalThis.returnedLeft=true); 1');
+    returning.terminate();
+    await waitFor('globalThis.returnedLeft', 'true');
+    console.log(mode, 'leave saves OK', ids);
+  }
   await close();
   await start();
   assert.ok((await cli('ps')).every((i) => i.state === 'stopped'));

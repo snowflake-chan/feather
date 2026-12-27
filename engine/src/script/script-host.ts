@@ -159,6 +159,17 @@ export class ScriptHost {
   // called when scripts timeout
   public onScriptCrash = new EventBus<void>();
 
+  private leaveDrain?: { after: number; resolve: () => void };
+
+  // One script frame can be in flight when shutdown starts. Only a newer
+  // snapshot includes the disconnects queued by GameServer.close().
+  public drainLeaves(after: number): Promise<void> {
+    if (scriptRunState(this._state.script) !== GameScriptRunState.RUNNING) {
+      return Promise.resolve();
+    }
+    return new Promise(resolve => { this.leaveDrain = { after, resolve }; });
+  }
+
   private _lastScriptTickAt = Date.now();
   private _scriptTimedOut = false;
   private _closing = false;
@@ -552,6 +563,11 @@ export class ScriptHost {
 
         postTick: (client, data) => {
           if (this._scriptReady(client.sessionId)) {
+            const drain = this.leaveDrain;
+            if (drain && data.processedTick > drain.after && !data.pendingLeaves) {
+              this.leaveDrain = undefined;
+              drain.resolve();
+            }
             this._lastScriptTickAt = Date.now();
             this._scriptTicking = true;
             ScriptPerfCounterSchema.assign(this._state.perf.script, data.perf);

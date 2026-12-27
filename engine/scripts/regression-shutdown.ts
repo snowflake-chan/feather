@@ -15,7 +15,7 @@ async function main() {
     webSocket: { close: () => { calls.push('backend'); } },
     server: { destroy: () => { calls.push('network'); throw new Error('network failed'); } },
     onReady: event(), onPoll: event(), onTick: event(),
-    state: { logger: { info() {} } },
+    state: { connectionSet: [], logger: { info() {} } },
   }) as GameServer;
   const closing = game.close();
   assert.equal(closing, game.close());

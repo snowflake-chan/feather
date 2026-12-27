@@ -28,7 +28,7 @@ import { WorkerRuntime } from './runtime/worker-runtime';
 import { GameRouter } from './runtime/router';
 import { projectHash, prepareImport, type ImportOptions, type ImportResult } from './import';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const API_VERSION = 'v1';
 const MAX_LOG_LINES = 2000;
 const MAX_EVENTS = 2000;

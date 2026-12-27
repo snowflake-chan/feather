@@ -114,6 +114,7 @@ export class ScriptWorldSync {
   public onTick = new ScriptDispatcher<GameTickEvent>();
 
   public onPlayerJoin = new ScriptDispatcher<GamePlayerEntityEvent>();
+  public pendingLeaves = 0;
   public onPlayerLeave = new ScriptDispatcher<GamePlayerEntityEvent>();
   public onEntityCreate = new ScriptDispatcher<GameEntityEvent>();
   public onEntityDestroy = new ScriptDispatcher<GameEntityEvent>();
@@ -504,7 +505,18 @@ export class ScriptWorldSync {
       this.onDie.future,
       this.onPlayerJoin.channel,
       this.onPlayerJoin.future,
-      this.onPlayerLeave.channel,
+      handler => this.onPlayerLeave.channel(event => {
+        const result: unknown = handler(event);
+        if (result == null) return;
+        this.pendingLeaves++;
+        Promise.resolve(result).then(
+          () => { this.pendingLeaves--; },
+          error => {
+            this.pendingLeaves--;
+            this._shell.raiseException(error);
+          },
+        );
+      }),
       this.onPlayerLeave.future,
       this.onEntityCreate.channel,
       this.onEntityCreate.future,

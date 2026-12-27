@@ -365,13 +365,18 @@ export class ScriptShell {
     dispatcher: ScriptDispatcher<EventType>,
     event: EventType,
   ) => {
+    // A leave can be scheduled beyond this poll's time boundary.
+    const leave = Object.is(dispatcher, this.world.onPlayerLeave);
+    if (leave) this.world.pendingLeaves++;
     this.scheduler.scheduleAt(
-      () =>
-        dispatcher.notify(event, (e) => {
+      () => {
+        if (leave) this.world.pendingLeaves--;
+        return dispatcher.notify(event, (e) => {
           const err = e instanceof Error ? e : new Error(JSON.stringify(e));
           this.sysLog('error', err, 'Error in script event handler.');
           this.raiseException(err);
-        }),
+        });
+      },
       event.tick * MS_PER_TICK,
     );
   };
@@ -822,6 +827,8 @@ export class ScriptShell {
     ScriptPerfCounterSchema.assign(postTick.perf, this.perf);
 
     // send to main thread
+    postTick.processedTick = this.prevTickEvent.state.tick;
+    postTick.pendingLeaves = this.world.pendingLeaves;
     this.protocol.server.message.postTick(postTick);
     ScriptPostTickSchema.free(postTick);
 

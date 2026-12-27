@@ -204,7 +204,7 @@ export class GameServer {
     this.voxel.tick();
 
     // handle player connections, add to input packet
-    handleServerPlayerConnections(this.model, this.state, this.player);
+    if (!this._closed) handleServerPlayerConnections(this.model, this.state, this.player);
 
     // ------------------------------------------------
     //  begin main system tick stuff
@@ -371,6 +371,7 @@ export class GameServer {
       state: this.state,
       hotProject: spec.hotProject,
       connect: async (sessionId) => {
+        if (this._closed) return false;
         const data = await this.session.getSessionData(sessionId);
         if (!data) {
           this.logger.warn(`Bad session data for sessionID=${sessionId}.`);
@@ -423,6 +424,7 @@ export class GameServer {
 
         // check for other validation
         const validUser = await this.handleUserJoin(sessionId, userId, admin);
+        if (this._closed) return false;
         if (!validUser.canJoin) {
           this.logger.warn(
             `Rejected client, sessionId=${sessionId}, userId=${userId}, ip=${ipAddress}, reason=${validUser.reason}.`,
@@ -462,6 +464,7 @@ export class GameServer {
         this.state.perf.socketClosed++;
 
         const connection = this.state.connections[sessionId];
+        if (this._closed) return; // Shutdown already queued all accepted sessions.
         this.state.events.disconnect.push(sessionId);
         if (!connection) {
           this.logger.error(`disconnection from bad session id: ${sessionId}`);
@@ -543,6 +546,17 @@ export class GameServer {
     this._closed = true;
     this._closePromise = Promise.resolve().then(async () => {
       await closeSteps([
+        { name: 'player leaves', timeoutMs: 4000, close: () => {
+          const { connectionSet, events, clock } = this.state;
+          for (const connection of connectionSet) {
+            connection.state = GameConnectionState.CLOSED;
+            if (!events.disconnect.includes(connection.sessionId)) {
+              events.disconnect.push(connection.sessionId);
+            }
+          }
+          // Also cover leaves already dispatched by a preceding socket close.
+          return this._loopInterval != null ? this.script.drainLeaves(clock.tick) : undefined;
+        } },
         { name: 'tick', close: () => this.scheduler.clearInterval(this._loopInterval) },
         ...this._disposers.splice(0).reverse().map((dispose, i) => ({
           name: `game disposer ${i}`, close: dispose,
@@ -574,6 +588,7 @@ export class GameServer {
     return new Promise<void>((resolve) => {
       this.server.start({
         ready: () => {
+          if (this._closed) return resolve();
           this.state.logger.info('game server loop initialized');
           this._loopInterval = this.scheduler.setInterval(
             this._loop,
