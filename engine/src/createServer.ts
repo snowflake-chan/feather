@@ -1,3 +1,4 @@
+import { instanceChat } from './session/chat';
 import { ProjectBakeCache } from '@box/build-system/project/bake';
 import { ApiClient, CreativeMode, ModelType } from '@box/apis';
 import { PrebakeCache } from '@box/build-system/project/prebake-schema';
@@ -485,6 +486,7 @@ export async function createGameServer(spec: {
       data: config,
     };
   }
+  const registerChat = instanceChat(game, spec.httpRoutes, online);
   const getHeader = (value: string | string[] | undefined) =>
     Array.isArray(value) ? value[0] : value;
 
@@ -592,6 +594,8 @@ export async function createGameServer(spec: {
 
     res.setHeader('Content-Type', 'application/json');
     if (direct && 'data' in result) {
+      if (result.data?.sessionId)
+        res.setHeader('X-Chat-Key', registerChat(result.data.sessionId, joinToken));
       if (result.data?.hubSkin) res.setHeader('X-Feather-Hub-Skin', '1');
       const publicServerURL = getPublicServerURL(req) + '/instances/' + encodeURIComponent(serverConfig.containerName);
       const socketServerUrl = publicServerURL.replace(/^http/, 'ws');
