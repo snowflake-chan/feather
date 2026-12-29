@@ -141,8 +141,8 @@ importers:
         specifier: 5.6.3
         version: 5.6.3
       uuid:
-        specifier: 3.3.2
-        version: 3.3.2
+        specifier: 14.0.0
+        version: 14.0.0
       ws:
         specifier: 7.5.14
         version: 7.5.14(bufferutil@4.0.8)(utf-8-validate@5.0.10)
@@ -4423,8 +4423,12 @@ packages:
   util@0.10.4:
     resolution: {integrity: sha512-0Pm9hTQ3se5ll1XihRic3FDIku70C+iHUdT/W926rSgHV5QgXsYbKZN8MSC3tJtSkhuROzvsQjAaFENRXr+19A==}
 
-  uuid@3.3.2:
-    resolution: {integrity: sha512-yXJmeNaw3DnnKAOKJE51sL/ZaYfWJRl1pK9dr19YFCu0ObS231AB1/LbqTKRAQ5kw8A90rA6fr4riOUpTZvQZA==}
+  uuid@14.0.0:
+    resolution: {integrity: sha512-Qo+uWgilfSmAhXCMav1uYFynlQO7fMFiMVZsQqZRMIXp0O7rR7qjkj+cPvBHLgBqi960QCoo/PH2/6ZtVqKvrg==}
+    hasBin: true
+
+  uuid@3.4.0:
+    resolution: {integrity: sha512-HjSDRw6gZE5JMggctHBcjVak08+KEVhSIiDzFnT9S9aegmp85S/bReBVTb4QTFaRNptJ9kuYaNhnbNEOkbKb/A==}
     deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
     hasBin: true
 
@@ -7966,7 +7970,7 @@ snapshots:
       safe-buffer: 5.2.1
       tough-cookie: 2.5.0
       tunnel-agent: 0.6.0
-      uuid: 3.3.2
+      uuid: 3.4.0
 
   require-directory@2.1.1: {}
 
@@ -8844,7 +8848,9 @@ snapshots:
     dependencies:
       inherits: 2.0.3
 
-  uuid@3.3.2: {}
+  uuid@14.0.0: {}
+
+  uuid@3.4.0: {}
 
   uuid@8.3.2: {}
 
