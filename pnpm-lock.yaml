@@ -55,7 +55,7 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: 1.0.28
-        version: 1.0.28(zod@4.1.12)
+        version: 1.0.28(zod@4.6.6)
       '@box/apis':
         specifier: workspace:0.2.0
         version: link:../vendor/apis
@@ -88,13 +88,13 @@ importers:
         version: link:../vendor/voxa-project
       '@openrouter/ai-sdk-provider':
         specifier: ~1.2.5
-        version: 1.2.8(ai@5.0.92(zod@4.1.12))(zod@4.1.12)
+        version: 1.2.8(ai@5.0.92(zod@4.6.6))(zod@4.6.6)
       agora-access-token:
         specifier: 2.0.4
         version: 2.0.4
       ai:
         specifier: 5.0.92
-        version: 5.0.92(zod@4.1.12)
+        version: 5.0.92(zod@4.6.6)
       axios:
         specifier: 1.22.0
         version: 1.22.0(debug@4.3.4)
@@ -147,8 +147,8 @@ importers:
         specifier: 7.5.14
         version: 7.5.14(bufferutil@4.0.8)(utf-8-validate@5.0.10)
       zod:
-        specifier: 4.1.12
-        version: 4.1.12
+        specifier: 4.6.6
+        version: 4.6.6
     devDependencies:
       '@rollup/plugin-commonjs':
         specifier: 28.0.3
@@ -4536,40 +4536,40 @@ packages:
     resolution: {integrity: sha512-Ux4ygGWsu2c7isFWe8Yu1YluJmqVhxqK2cLXNQA5AcC3QfbGNpM7fu0Y8b/z16pXLnFxZYvWhd3fhBY9DLmC6Q==}
     engines: {node: '>=6'}
 
-  zod@4.1.12:
-    resolution: {integrity: sha512-JInaHOamG8pt5+Ey8kGmdcAcg3OL9reK8ltczgHTAwNhMys/6ThXHityHxVV2p3fkw/c+MAvBHFVYHFZDmjMCQ==}
+  zod@4.6.6:
+    resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
 
-  '@ai-sdk/gateway@2.0.8(zod@4.1.12)':
+  '@ai-sdk/gateway@2.0.8(zod@4.6.6)':
     dependencies:
       '@ai-sdk/provider': 2.0.0
-      '@ai-sdk/provider-utils': 3.0.17(zod@4.1.12)
+      '@ai-sdk/provider-utils': 3.0.17(zod@4.6.6)
       '@vercel/oidc': 3.0.3
-      zod: 4.1.12
+      zod: 4.6.6
 
-  '@ai-sdk/openai-compatible@1.0.28(zod@4.1.12)':
+  '@ai-sdk/openai-compatible@1.0.28(zod@4.6.6)':
     dependencies:
       '@ai-sdk/provider': 2.0.0
-      '@ai-sdk/provider-utils': 3.0.18(zod@4.1.12)
-      zod: 4.1.12
+      '@ai-sdk/provider-utils': 3.0.18(zod@4.6.6)
+      zod: 4.6.6
 
-  '@ai-sdk/provider-utils@3.0.17(zod@4.1.12)':
-    dependencies:
-      '@ai-sdk/provider': 2.0.0
-      '@standard-schema/spec': 1.1.0
-      eventsource-parser: 3.1.1
-      zod: 4.1.12
-
-  '@ai-sdk/provider-utils@3.0.18(zod@4.1.12)':
+  '@ai-sdk/provider-utils@3.0.17(zod@4.6.6)':
     dependencies:
       '@ai-sdk/provider': 2.0.0
       '@standard-schema/spec': 1.1.0
       eventsource-parser: 3.1.1
-      zod: 4.1.12
+      zod: 4.6.6
+
+  '@ai-sdk/provider-utils@3.0.18(zod@4.6.6)':
+    dependencies:
+      '@ai-sdk/provider': 2.0.0
+      '@standard-schema/spec': 1.1.0
+      eventsource-parser: 3.1.1
+      zod: 4.6.6
 
   '@ai-sdk/provider@2.0.0':
     dependencies:
@@ -4943,15 +4943,15 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@openrouter/ai-sdk-provider@1.2.8(ai@5.0.92(zod@4.1.12))(zod@4.1.12)':
+  '@openrouter/ai-sdk-provider@1.2.8(ai@5.0.92(zod@4.6.6))(zod@4.6.6)':
     dependencies:
       '@openrouter/sdk': 0.1.27
-      ai: 5.0.92(zod@4.1.12)
-      zod: 4.1.12
+      ai: 5.0.92(zod@4.6.6)
+      zod: 4.6.6
 
   '@openrouter/sdk@0.1.27':
     dependencies:
-      zod: 4.1.12
+      zod: 4.6.6
 
   '@opentelemetry/api@1.9.0': {}
 
@@ -5413,13 +5413,13 @@ snapshots:
       crc-32: 1.2.0
       cuint: 0.2.2
 
-  ai@5.0.92(zod@4.1.12):
+  ai@5.0.92(zod@4.6.6):
     dependencies:
-      '@ai-sdk/gateway': 2.0.8(zod@4.1.12)
+      '@ai-sdk/gateway': 2.0.8(zod@4.6.6)
       '@ai-sdk/provider': 2.0.0
-      '@ai-sdk/provider-utils': 3.0.17(zod@4.1.12)
+      '@ai-sdk/provider-utils': 3.0.17(zod@4.6.6)
       '@opentelemetry/api': 1.9.0
-      zod: 4.1.12
+      zod: 4.6.6
 
   ajv@6.15.0:
     dependencies:
@@ -8934,6 +8934,6 @@ snapshots:
 
   yn@3.1.1: {}
 
-  zod@4.1.12: {}
+  zod@4.6.6: {}
 
   zwitch@2.0.4: {}
