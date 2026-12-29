@@ -40,7 +40,7 @@
     "@box/utils": "workspace:*",
     "@types/node": "20.16.15",
     "@types/ramda": "0.28.15",
-    "ajv": "8.11.0",
+    "ajv": "8.18.0",
     "axios": "1.22.0",
     "debug": "4.3.4",
     "dotenv": "16.0.1",
