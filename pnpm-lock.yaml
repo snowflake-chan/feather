@@ -144,8 +144,8 @@ importers:
         specifier: 3.3.2
         version: 3.3.2
       ws:
-        specifier: 7.5.13
-        version: 7.5.13(bufferutil@4.0.8)(utf-8-validate@5.0.10)
+        specifier: 7.5.14
+        version: 7.5.14(bufferutil@4.0.8)(utf-8-validate@5.0.10)
       zod:
         specifier: 4.1.12
         version: 4.1.12
@@ -463,8 +463,8 @@ importers:
         specifier: 5.0.10
         version: 5.0.10
       ws:
-        specifier: 7.5.13
-        version: 7.5.13(bufferutil@4.0.8)(utf-8-validate@5.0.10)
+        specifier: 7.5.14
+        version: 7.5.14(bufferutil@4.0.8)(utf-8-validate@5.0.10)
     devDependencies:
       '@types/debug':
         specifier: 4.1.7
@@ -4448,8 +4448,8 @@ packages:
   write-file-atomic@3.0.3:
     resolution: {integrity: sha512-AvHcyZ5JnSfq3ioSyjrBkH9yW4m7Ayk8/9My/DD9onKeu/94fwrMocemO2QAJFAlnnDN+ZDS+ZjAR5ua1/PV/Q==}
 
-  ws@7.5.13:
-    resolution: {integrity: sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA==}
+  ws@7.5.14:
+    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -8832,7 +8832,7 @@ snapshots:
       signal-exit: 3.0.7
       typedarray-to-buffer: 3.1.5
 
-  ws@7.5.13(bufferutil@4.0.8)(utf-8-validate@5.0.10):
+  ws@7.5.14(bufferutil@4.0.8)(utf-8-validate@5.0.10):
     optionalDependencies:
       bufferutil: 4.0.8
       utf-8-validate: 5.0.10
