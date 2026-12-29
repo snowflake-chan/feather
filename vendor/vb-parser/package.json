@@ -15,7 +15,7 @@
     "release": "npm run build && npm publish"
   },
   "devDependencies": {
-    "@babel/core": "7.17.8",
+    "@babel/core": "7.29.6",
     "@babel/preset-typescript": "7.18.6",
     "@box/ao-mesher": "workspace:0.2.10",
     "@box/mudb": "workspace:1.0.4",
