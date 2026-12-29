@@ -194,7 +194,7 @@ export async function buildCommand(options: BuildOptions = {}) {
     const tar = spawnSync(
       'tar',
       ['-czf', output, '-C', staging, 'feather.json', 'content'],
-      { encoding: 'utf8' },
+      { env: { ...process.env, COPYFILE_DISABLE: '1' }, encoding: 'utf8' },
     );
     if (tar.status !== 0) {
       throw new Error(`failed to pack ${output}: ${tar.stderr || tar.error}`);

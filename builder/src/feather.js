@@ -104,6 +104,7 @@ function buildProjectArchive(archive, output, options = {}) {
     fs.writeFileSync(path.join(fmap, 'feather.json'), JSON.stringify(manifest, null, 2) + '\n');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const tar = spawnSync('tar', ['-czf', out, '-C', fmap, 'feather.json', 'content'], {
+      env: { ...process.env, COPYFILE_DISABLE: '1' },
       encoding: 'utf8',
     });
     if (tar.status !== 0) throw new Error(`failed to pack ${out}: ${tar.stderr || tar.error}`);
