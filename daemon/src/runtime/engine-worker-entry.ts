@@ -60,7 +60,7 @@ async function main() {
       } else if (type === 'stop') {
         clearInterval(timer);
         await closeMap(handle);
-      } else if (type === 'exec' && !handle.closing) {
+      } else if (type === 'eval' && !handle.closing) {
         value = await game.script.scriptEval(message.command);
       } else throw Error('instance is stopping');
       port.postMessage({ type: 'reply', requestId, value });

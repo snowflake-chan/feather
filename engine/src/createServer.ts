@@ -1050,7 +1050,9 @@ export async function createGameServer(spec: {
       res.end(
         JSON.stringify({
           name: process.env.BOX_SERVER_NAME || 'BOX 世界',
-          engineVersion: process.env.BOX_ENGINE_VERSION || '0.1.2',
+          engineVersion:
+            process.env.BOX_ENGINE_VERSION ||
+            require(__filename.endsWith('.ts') ? '../../package.json' : '../../../package.json').version,
           protocolVersion: 1,
           onlineMode: online,
           audience: online ? admission.audience : undefined,

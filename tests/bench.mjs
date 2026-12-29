@@ -14,7 +14,7 @@ const dataDir = await mkdtemp(join(tmpdir(), 'feather-bench-'));
 const mem = () => Math.round(process.memoryUsage.rss() / 1048576);
 const loop = monitorEventLoopDelay({ resolution: 5 });
 const boot = performance.now();
-const daemon = await createDaemon({ dataDir, gamePort: 0, enableExec: connected });
+const daemon = await createDaemon({ dataDir, gamePort: 0 });
 const daemonReadyMs = Math.round(performance.now() - boot);
 try {
   await cp('daemon/resources', join(dataDir, 'blobs'), { recursive: true });
@@ -42,7 +42,7 @@ try {
       if (connected) {
         for (;;) {
           try {
-            assert.equal(String(await daemon.exec(id, '6*7')), '42');
+            assert.equal(String(await daemon.eval(id, '6*7')), '42');
             break;
           } catch (err) {
             if (

@@ -93,7 +93,7 @@ export async function startApiServer(
         return json(res, 201, await daemon.createInstance(body.mapId, body));
       }
       const instanceMatch = url.pathname.match(
-        /^\/v1\/instances\/([^/]+)(?:\/(start|stop|restart|stats|logs|exec|eval))?$/,
+        /^\/v1\/instances\/([^/]+)(?:\/(start|stop|restart|stats|logs|eval))?$/,
       );
       if (instanceMatch) {
         const id = decodeURIComponent(instanceMatch[1]);
@@ -143,11 +143,11 @@ export async function startApiServer(
         }
         if (action === 'stats' && req.method === 'GET')
           return json(res, 200, await daemon.stats(id));
-        if ((action === 'exec' || action === 'eval') && req.method === 'POST') {
+        if (action === 'eval' && req.method === 'POST') {
           const body = (await readJson(req)) as { command?: string; code?: string };
           const command = String(body.command ?? body.code ?? '');
           if (!command.trim()) return error(res, 422, 'INVALID_SPEC', 'missing command');
-          return json(res, 200, { result: await daemon.exec(id, command) });
+          return json(res, 200, { result: await daemon.eval(id, command) });
         }
         if (action === 'logs' && req.method === 'GET') {
           if (!(await daemon.getMap(id)))
@@ -202,7 +202,7 @@ export async function startApiServer(
         return json(res, 200, operation);
       }
       const mapMatch = url.pathname.match(
-        /^\/v1\/maps\/([^/]+)(?:\/(start|stop|restart|stats|logs|exec|eval))?$/,
+        /^\/v1\/maps\/([^/]+)(?:\/(start|stop|restart|stats|logs|eval))?$/,
       );
       if (mapMatch) {
         const id = decodeURIComponent(mapMatch[1]);
@@ -240,21 +240,19 @@ export async function startApiServer(
       const status =
         code === 'MAP_NOT_FOUND' || code === 'INSTANCE_NOT_FOUND'
           ? 404
-          : code === 'EXEC_DISABLED' || code === 'EVAL_DISABLED'
-            ? 403
-            : code === 'MAP_CONFLICT' ||
-                code === 'INSTANCE_CONFLICT' ||
-                code === 'MAP_BUSY' ||
-                code === 'OPERATION_IN_PROGRESS' ||
-                code === 'MAP_NOT_RUNNING'
-              ? 409
-              : code === 'INVALID_SPEC'
+          : code === 'MAP_CONFLICT' ||
+              code === 'INSTANCE_CONFLICT' ||
+              code === 'MAP_BUSY' ||
+              code === 'OPERATION_IN_PROGRESS' ||
+              code === 'MAP_NOT_RUNNING'
+            ? 409
+            : code === 'INVALID_SPEC'
+              ? 422
+              : code === 'ARCHIVE_INVALID' || code === 'ARCHIVE_UNSUPPORTED'
                 ? 422
-                : code === 'ARCHIVE_INVALID' || code === 'ARCHIVE_UNSUPPORTED'
-                  ? 422
-                  : code === 'NOT_IMPLEMENTED'
-                    ? 501
-                    : 500;
+                : code === 'NOT_IMPLEMENTED'
+                  ? 501
+                  : 500;
       return error(res, status, code || 'INTERNAL', e instanceof Error ? e.message : String(e));
     }
   });

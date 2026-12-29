@@ -1,15 +1,17 @@
 #!/bin/sh
 set -eu
+version=$(awk -F '"' '/"version":/ {print $4; exit}' "$(dirname "$0")/../package.json")
+test -n "$version"
 cd "${1:?pass the generated release directory}"
 export HOME=$(mktemp -d /tmp/feather.XXXXXXXX)
 export FEATHER_RELEASE_BASE="file://$PWD"
 export FEATHER_PREFIX="$HOME/local install"
 export PATH="$FEATHER_PREFIX/bin:$PATH"
-unset FEATHER_SOCKET FEATHER_DATA_ROOT FEATHER_DATA_DIR FEATHER_ENABLE_EVAL
+unset FEATHER_SOCKET FEATHER_DATA_ROOT FEATHER_DATA_DIR
 echo "Test HOME: $HOME"
 sh install.sh
-test "$(feather --version)" = 'feather 0.1.2'
-test "$(featherd --version)" = 'featherd 0.1.2'
+test "$(feather --version)" = "feather $version"
+test "$(featherd --version)" = "featherd $version"
 featherd --port 0 >"$HOME/server.log" 2>&1 &
 pid=$!
 trap 'kill -TERM "$pid"; wait "$pid"' EXIT

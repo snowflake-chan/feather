@@ -12,6 +12,8 @@ pnpm build
 ./bin/featherd --data-root "$PWD/.maps" --socket "$PWD/.maps/d.sock" --port 3000
 ```
 
+Feather 版本统一取自根目录 `package.json` 的 `version`。修改后运行 `pnpm build`，用 `./bin/feather --version` 和 `./bin/featherd --version` 核对。直接运行 `go build` 的 CLI 显示 `dev`。安装包构建见[发布说明](scripts/README.md)。
+
 另开终端，在同一目录运行
 
 ```sh
@@ -33,9 +35,11 @@ curl http://127.0.0.1:3000/instances/demo/api/health-check
 ## 操作
 
 - load 支持 .fmap 和 .boxplay。maps、inspect、rmi 管理地图。create 仅创建，run 创建并启动。
-- up 支持工作区、归档和已加载地图 ID。工作区构建调用同目录的 featherd，可用 FEATHERD_BIN 指定路径。显式 --recreate 用于重建。
+- up 需要传入归档路径或已加载的地图 ID。显式 --recreate 用于重建。
 - ps、start、stop、restart、rm 管理实例。无人时持续运行。手动停止保留实例与 SQLite 卷，访问返回 404。daemon 重启后手动 start。
-- logs 查看日志。仅在可信本机调试时加 --enable-eval 启动 daemon，再用 `./bin/feather eval demo '6*7'`。
+- logs 查看日志。
+- `./bin/feather eval demo -- '6*7'` 在运行中的 demo 实例脚本环境执行并返回 `42`。默认可用，无需额外开关。能访问管理 socket 的用户可以执行脚本并修改地图数据，请限制 socket 访问权限。
+- Go SDK 使用 `Client.Eval(ctx, id, code)`，HTTP 使用 `POST /v1/instances/:id/eval`，请求体为 `{"command":"6*7"}`。旧的 `/exec` 路由已移除。
 - Go 集成参考 [SDK](sdk/client.go) 和 [CLI 模块](cli/go.mod) 的本地 replace。使用 feather.New(socketPath)，先 CheckVersion(ctx)，按需调用 Instances(ctx)、Start(ctx, id) 等，结束时 Close()。调用方负责关闭日志流。
 
 ## 限制与测试

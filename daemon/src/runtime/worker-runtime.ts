@@ -84,14 +84,14 @@ export class WorkerRuntime {
       this.pending.set(id, { finish });
     });
   }
-  private request(type: 'exec' | 'stop', ms: number, command?: string) {
+  private request(type: 'eval' | 'stop', ms: number, command?: string) {
     if (!this._worker) throw Error('Instance has exited');
     const requestId = ++this.seq;
     this._worker.postMessage({ type, requestId, command });
     return this.wait(requestId, ms);
   }
-  exec(command: string) {
-    return this.request('exec', 10000, command);
+  eval(command: string) {
+    return this.request('eval', 10000, command);
   }
   async stop(timeoutMs = 5000) {
     if (!this._worker) return;

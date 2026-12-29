@@ -19,7 +19,7 @@ func TestDaemon(t *testing.T) {
 	socket := filepath.Join(root, "d")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "../bin/featherd", "--socket", socket, "--data-root", root, "--port", "0", "--enable-eval")
+	cmd := exec.CommandContext(ctx, "../bin/featherd", "--socket", socket, "--data-root", root, "--port", "0")
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

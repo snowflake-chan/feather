@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { startApiServer } from './api/server';
 import { runFeatherdTool } from './cli';
-import { createDaemon } from './daemon';
+import { createDaemon, VERSION } from './daemon';
 
 import { parseArgs } from 'node:util';
 
@@ -12,12 +12,12 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.length === 1 && (argv[0] === '--help' || argv[0] === '-h')) {
     console.log(
-      'featherd [--data-root <path>] [--socket <path>] [--port <game-port>] [--enable-eval]',
+      'featherd [--data-root <path>] [--socket <path>] [--port <game-port>]',
     );
     return;
   }
   if (argv.length === 1 && argv[0] === '--version') {
-    console.log('featherd 0.1.2');
+    console.log('featherd ' + VERSION);
     return;
   }
   const tool = process.argv[2];
@@ -32,7 +32,6 @@ async function main() {
       'data-root': { type: 'string' },
       socket: { type: 'string' },
       port: { type: 'string' },
-      'enable-eval': { type: 'boolean' },
     },
   });
   const port = Number(values.port ?? 3000);
@@ -49,11 +48,6 @@ async function main() {
       process.env.FEATHER_SOCKET ||
       path.join(os.homedir(), '.feather', 'daemon.sock'),
   );
-  const enableEval =
-    values['enable-eval'] ||
-    (process.env.FEATHER_ENABLE_EVAL
-      ? !['off', '0', 'false'].includes(process.env.FEATHER_ENABLE_EVAL.toLowerCase())
-      : false);
   const pidFile = path.join(dataRoot, 'daemon.pid');
   if (fs.existsSync(pidFile)) {
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
@@ -71,7 +65,6 @@ async function main() {
     dataDir: dataRoot,
     gamePort: port,
     socketPath,
-    enableExec: enableEval,
   });
   let api: Awaited<ReturnType<typeof startApiServer>> | undefined;
   let stopping = false;

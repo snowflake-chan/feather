@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const { createDaemon } = createRequire(import.meta.url)('../daemon/dist/daemon.js');
 const dataDir = await mkdtemp(join(tmpdir(), 'ft-recover-'));
-const daemon = await createDaemon({ dataDir, gamePort: 0, enableExec: true });
+const daemon = await createDaemon({ dataDir, gamePort: 0 });
 const status = (id) => daemon.getMap(id);
 const workers = async () => (await daemon.info()).workers;
 const ids = ['a', 'b', 'c'];
@@ -69,7 +69,7 @@ try {
     console.log('cycle', i);
     await all((id) => daemon.restartMap(id));
     assert.equal(await workers(), 3);
-    await all(async (id) => assert.equal(await daemon.exec(id, '6*7'), '42'));
+    await all(async (id) => assert.equal(await daemon.eval(id, '6*7'), '42'));
     await all((id) => daemon.stopMap(id));
     assert.equal(await workers(), 0);
   }

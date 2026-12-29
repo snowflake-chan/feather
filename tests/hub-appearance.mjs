@@ -37,7 +37,7 @@ function api(path) {
 }
 let d;
 async function start() {
-  d = spawn('bin/featherd', ['--data-root', root, '--port', '0', '--enable-eval'], {
+  d = spawn('bin/featherd', ['--data-root', root, '--port', '0'], {
     env,
     stdio: 'inherit',
   });

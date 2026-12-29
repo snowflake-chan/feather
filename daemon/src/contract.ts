@@ -327,7 +327,7 @@ export interface DaemonHandle {
   logs(id: string, opts?: LogOptions): AsyncIterable<LogEntry>;
   events(opts?: EventOptions): AsyncIterable<DaemonEvent>;
 
-  exec(id: string, command: string, args?: unknown): Promise<unknown>;
+  eval(id: string, command: string): Promise<unknown>;
   close(): Promise<void>;
 }
 
@@ -336,8 +336,6 @@ export interface CreateDaemonOptions {
   /** 默认 <workspace>/.feather/daemon.sock */
   socketPath?: string;
   dataDir?: string;
-  /** 显式开启地图 shell 的 eval；默认关闭，属于高危能力。 */
-  enableExec?: boolean;
 }
 
 /**

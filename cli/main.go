@@ -10,7 +10,7 @@ import (
 	"net"
 
 	"os"
-	"os/exec"
+	// "os/exec" // Restore with workspace builds.
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var version = "0.1.2"
+var version = "dev"
 
 type cliError struct {
 	code string
@@ -107,7 +107,7 @@ func parse(argv []string) (*parsed, error) {
 		}
 		if strings.HasPrefix(token, "-") {
 			if token == "-C" || token == "--workspace" {
-				return nil, usageError("--workspace / -C was removed; pass the workspace as a positional argument")
+				return nil, usageError("--workspace / -C was removed; pass an archive or a loaded map ID")
 			}
 			if valueOptions[p.command][token] {
 				if i+1 >= len(argv) {
@@ -225,6 +225,7 @@ func writeTable(headers []string, rows [][]string, noHeaders bool) {
 	w.Flush()
 }
 
+/* TODO: Restore workspace builds after the schema revision.
 func featherdBin() string {
 	bin := os.Getenv("FEATHERD_BIN")
 	if bin == "" {
@@ -246,6 +247,7 @@ func runFeatherdToStderr(args []string) error {
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
+*/
 
 func run(p *parsed) error {
 	socket := socketPath(p.socket)
@@ -477,7 +479,7 @@ func run(p *parsed) error {
 		return scanner.Err()
 	case "eval":
 		if len(p.positionals) == 0 {
-			return usageError("eval requires a map id")
+			return usageError("eval requires an instance id")
 		}
 		code := strings.Join(p.rest, " ")
 		if code == "" {
@@ -519,6 +521,7 @@ func run(p *parsed) error {
 	return usageError("unknown command: " + p.command)
 }
 
+/* TODO: Restore workspace builds after the schema revision.
 func buildWorkspaceForUp(workspace string) (string, func(), error) {
 	tmp, err := os.CreateTemp("", "feather-up-*.fmap")
 	if err != nil {
@@ -533,25 +536,22 @@ func buildWorkspaceForUp(workspace string) (string, func(), error) {
 	}
 	return tmpPath, func() { os.Remove(tmpPath) }, nil
 }
+*/
 
 func resolveUpInput(input string) (archive string, mapID string, cleanup func(), err error) {
 	if input == "" {
-		input = "."
+		return "", "", nil, usageError("up requires an archive or a loaded map ID")
 	}
-	info, statErr := os.Stat(input)
-	if statErr == nil && info.IsDir() {
-		if _, err := os.Stat(filepath.Join(input, "feather.toml")); err == nil {
-			archive, cleanup, err = buildWorkspaceForUp(input)
-			return archive, "", cleanup, err
+	if info, statErr := os.Stat(input); statErr == nil {
+		if info.IsDir() {
+			// TODO: Restore after the workspace schema revision.
+			// if _, err := os.Stat(filepath.Join(input, "feather.toml")); err == nil {
+			// 	archive, cleanup, err = buildWorkspaceForUp(input)
+			// 	return archive, "", cleanup, err
+			// }
+			return "", "", nil, usageError("workspace builds are temporarily disabled; pass an archive or a loaded map ID")
 		}
-		return "", "", nil, usageError("up directory is not a workspace (missing feather.toml): " + input)
-	}
-	if statErr == nil && !info.IsDir() {
 		return input, "", func() {}, nil
-	}
-	if input == "." {
-		wd, _ := os.Getwd()
-		return "", filepath.Base(wd), func() {}, nil
 	}
 	return "", input, func() {}, nil
 }
@@ -943,7 +943,7 @@ const help = `feather [--socket <path>] [--json] COMMAND
   maps | inspect MAP | rmi MAP [--force]
   create MAP... [--name NAME] [--replicas N]
   run MAP... [--name NAME] [--replicas N]
-  up [workspace|archive|MAP] [--name NAME] [--scale N] [--recreate]
+  up <archive|MAP> [--name NAME] [--scale N] [--recreate]
   ps [--quiet] [--wide]
   start INSTANCE...
   stop|restart INSTANCE... [--timeout SECONDS]

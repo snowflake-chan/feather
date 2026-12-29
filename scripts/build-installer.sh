@@ -1,7 +1,7 @@
 #!/bin/sh
-# Run from the v0.1.2 checkout with the matching Boxie feed directory.
+# Run from the repository root with the matching Boxie feed directory.
 set -eu
-version=0.1.2
+version=$(node -p "require('./package.json').version")
 feed=$(cd "${1:?expected directory containing feather.tgz and pnpm-lock.yaml}" && pwd)
 mkdir -p "${2:?expected output directory}"
 out=$(cd "$2" && pwd)
@@ -28,11 +28,13 @@ JS
  node - "$version" <<'JS'
 const fs = require('fs')
 const root = 'node_modules/@snowflake-chan/feather/'
-// Only correct the stale display versions in the private copy of the published v0.1.2 package.
-for (const [file,old] of [['daemon/dist/main.js','featherd 0.1.1'],['daemon/dist/daemon.js',"const VERSION = '0.1.1'"],['engine/dist/src/createServer.js',"BOX_ENGINE_VERSION || '0.1.1'"]]) {
-  const src = fs.readFileSync(root+file,'utf8')
-  if (!src.includes(old)) throw Error('unexpected version in '+file)
-  fs.writeFileSync(root+file,src.replace(old,old.replace('0.1.1',process.argv[2])))
+// Older feeds shipped stale literals. Current builds read the package manifest directly.
+if (fs.readFileSync(root+'daemon/dist/main.js','utf8').includes('featherd 0.1.1')) {
+  for (const [file,old] of [['daemon/dist/main.js','featherd 0.1.1'],['daemon/dist/daemon.js',"const VERSION = '0.1.1'"],['engine/dist/src/createServer.js',"BOX_ENGINE_VERSION || '0.1.1'"]]) {
+    const src = fs.readFileSync(root+file,'utf8')
+    if (!src.includes(old)) throw Error('unexpected version in '+file)
+    fs.writeFileSync(root+file,src.replace(old,old.replace('0.1.1',process.argv[2])))
+  }
 }
 for (const target of ['darwin-arm64','linux-arm64','linux-x64']) {
   const req = require('module').createRequire(require.resolve('@snowflake-chan/feather'))

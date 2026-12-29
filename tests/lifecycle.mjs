@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { session } from './session.mjs';
 const { createDaemon } = createRequire(import.meta.url)('../daemon/dist/daemon.js');
 const dataDir = await mkdtemp(join(tmpdir(), 'feather-life-'));
-const daemon = await createDaemon({ dataDir, enableExec: true });
+const daemon = await createDaemon({ dataDir });
 const get = async (id) => daemon.getMap(id);
 const handles = () => process.getActiveResourcesInfo().filter((k) => k === 'MessagePort').length;
 try {
@@ -23,14 +23,14 @@ try {
     await assert.rejects(daemon.startMap('a'), { code: 'OPERATION_IN_PROGRESS' });
     await starting;
     const { url } = await get('a');
-    assert.equal(await daemon.exec('a', '1+1'), '2');
+    assert.equal(await daemon.eval('a', '1+1'), '2');
     const ws = await session(url);
     const closed = once(ws, 'close', { signal: AbortSignal.timeout(12000) });
     if (i === 0) {
       // A runaway guest must not block another instance or prevent stopping.
-      const runaway = daemon.exec('a', 'while(true){}').catch((e) => e.message);
+      const runaway = daemon.eval('a', 'while(true){}').catch((e) => e.message);
       await delay(120);
-      assert.equal(await daemon.exec('b', '21*2'), '42');
+      assert.equal(await daemon.eval('b', '21*2'), '42');
       await daemon.stopMap('a', { timeoutMs: 50 });
       await runaway;
     } else if (i === 1) {

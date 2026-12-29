@@ -18,7 +18,7 @@
 | 并发与资源 | daemon/src/runtime/shard-runtime.ts 创建分片 Worker，engine-shard-worker-entry.ts 在分片中托管多图并注入 WorkerScriptServer。另有核心预算、空闲回收、分片统计和 SharedArrayBuffer 内容缓存 | 每个运行实例独占一个 Worker，脚本改用 isolated-vm。首版只共享只读资源，按内容哈希缓存并限制总量 |
 | 控制面 | daemon/src/api/server.ts 提供 Unix socket HTTP /v1。daemon.ts 区分地图定义、实例、操作和分片。cli/main.go 内嵌 HTTP 客户端和输出逻辑，后来拆出 feather 与 featherc 两种用途 | 借鉴资源语义，先建独立 Go SDK。沿用旧运行命令和 eval，移除封存和分片接口 |
 | 运行入口 | 445f74f 在每实例前加 TCP 转发与冷启动，5a0d310 由 GameServer 触发空闲停服。client 是独立静态游戏客户端 | 由 daemon 统一监听一个游戏端口。静态客户端仅用作联调工具，首版显式启停 |
-| 内容生产 | builder、daemon/src/{build,fmap,import,unpack}.ts 覆盖工作区、资源溯源、归档导入导出、数据根目录。另有自动重建、休眠实例、封存解封 | 兼容旧版导入与 up，暂缓独立创作工具 |
+| 内容生产 | builder、daemon/src/{build,fmap,import,unpack}.ts 覆盖资源溯源、归档导入导出、数据根目录。另有自动重建、休眠实例、封存解封 | 兼容旧版导入与 up，暂缓独立创作工具 |
 | 存储 | 23db59d 引入 node:sqlite，5a96433 增加卷作用域，a7ab228 处理跨实例 ticket 锁。旧版仍依赖 pg 并保留 PostgreSQL 驱动 | 优先参考一致性测试和短事务设计。新运行包只留 SQLite |
 
 ## 影响设计的三个事实

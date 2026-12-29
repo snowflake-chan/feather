@@ -32,6 +32,12 @@ async function fails(code, exit, ...args) {
   });
 }
 try {
+  const { version } = require('../package.json');
+  assert.equal((await daemon.version()).version, version);
+  for (const name of ['feather', 'featherd']) {
+    const { stdout } = await promisify(execFile)(resolve('bin', name), ['--version']);
+    assert.equal(stdout.trim(), name + ' ' + version);
+  }
   await fails('DAEMON_NOT_RUNNING', 1, 'ps');
   for (const cmd of ['seal', 'unseal', 'init', 'build', 'unpack']) await fails('USAGE', 2, cmd);
   api = await startApiServer(daemon, { socketPath });
@@ -56,9 +62,10 @@ try {
   const running = await run('start', ...ids);
   assert.equal(running[0].port, running[1].port);
   await fails('INSTANCE_CONFLICT', 1, 'rm', 'rep-1');
-  await fails('EVAL_DISABLED', 1, 'eval', 'rep-1', '1');
+  assert.equal((await run('eval', 'rep-1', '--', '6*7')).result, '42');
   await fails('MAP_HAS_INSTANCES', 1, 'rmi', 'dummy');
   await run('stop', ...ids, '--timeout', '5');
+  await fails('MAP_NOT_RUNNING', 1, 'eval', 'rep-1', '1');
   await run('up', 'dummy', '--name', 'rep', '--scale', '2');
   const restarted = await run('restart', ...ids, '--timeout', '5');
   assert.equal(restarted.length, 2);

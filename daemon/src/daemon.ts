@@ -28,7 +28,7 @@ import { WorkerRuntime } from './runtime/worker-runtime';
 import { GameRouter } from './runtime/router';
 import { projectHash, prepareImport, type ImportOptions, type ImportResult } from './import';
 
-const VERSION = '0.1.2';
+export const VERSION: string = require('../../package.json').version;
 const API_VERSION = 'v1';
 const MAX_LOG_LINES = 2000;
 const MAX_EVENTS = 2000;
@@ -544,13 +544,7 @@ export class Daemon implements DaemonHandle {
     return this._operations.get(id);
   }
 
-  public async exec(id: string, command: string): Promise<unknown> {
-    if (!this._options.enableExec) {
-      throw new DaemonError(
-        'EVAL_DISABLED',
-        'eval is disabled; start the daemon with --enable-eval',
-      );
-    }
+  public async eval(id: string, command: string): Promise<unknown> {
     const record = this._requireMap(id);
     if (record.status.state !== 'running') {
       throw new DaemonError('MAP_NOT_RUNNING', `map is not running: ${id}`);
@@ -559,7 +553,7 @@ export class Daemon implements DaemonHandle {
     if (!worker) {
       throw new DaemonError('WORKER_NOT_FOUND', `worker not found for map: ${id}`);
     }
-    return worker.exec(command);
+    return worker.eval(command);
   }
 
   public async close(): Promise<void> {

@@ -11,7 +11,7 @@
 | tests/ivm.mjs、sqljs.mjs | 双 Worker 同时运行、脚本超时与重建、SQLJS 参数化查询。SQLJS 使用本地 WASM，不依赖 fetch 文件路径 |
 | engine 的 check:sqlite-storage、check:shutdown | SQLite 跨进程并发、回调次数、失效 ticket、恢复和关闭 |
 | sdk/daemon_test.go、tests/cli.mjs | Go SDK 连接真实 TS 服务，检查 /v1 版本、409 冲突、脚本求值、重启和删除。CLI 测试覆盖 14 个运行命令、当前目录归档、停服错误、退出码、JSON、扩容、批量操作、拒绝已删除命令 |
-| tests/import.mjs | 从 roundtrip.fmap 还原工作区，按 ID 复用、显式重建、编辑脚本后按内容重建。新实例读取标记 991，同时运行的旧实例读取 undefined。两成员 .boxplay 验证共享卷 |
+| tests/import.mjs | 验证 up 支持归档启动、按 ID 复用、显式重建和更新归档后按内容重建。新实例读取标记 991，同时运行的旧实例读取 undefined。两成员 .boxplay 验证共享卷 |
 | tests/runtime.mjs | 同图双副本共用端口，WebSocket 主通道与辅助通道、跨实例拒绝、旧会话重启失效、重新加入、日志和存档。手动停止后请求返回 404，daemon 重启后恢复为停止态 |
 | tests/backpressure.mjs、blocked.mjs | 暂停一条连接时另一条可用，恢复后 drain，单次超限写触发错误。Atomics.wait 阻塞测试线程，确认强停兜底。模拟原生清理不返回，确认超时保留引用 |
 | tests/lifecycle.mjs、recovery.mjs | A 带客户端八轮启停、脚本死循环、异常退出时 B 仍可用。并发删除冲突、启动写盘失败回滚、日志与统计隔离、异常重启策略、取消重启、三实例并发操作和 daemon 关闭 |
@@ -24,13 +24,13 @@
 
 ### 调试中发现的问题
 
-首次导入曾在安装前读取目标目录的 permissionHash，可能误载默认地图。现在从临时归档读取，缺少有效哈希会拒绝导入。工作区重建重新计算本地脚本的哈希和长度。基准对比两端都重复安装同一归档，并断言实际项目哈希，本文不采用修复前的采样。
+首次导入曾在安装前读取目标目录的 permissionHash，可能误载默认地图。现在从临时归档读取，缺少有效哈希会拒绝导入。基准对比两端都重复安装同一归档，并断言实际项目哈希，本文不采用修复前的采样。
 
 直接同时终止多个带活动 IVM 回调的线程曾触发原生异常和清理等待。正常关闭会等 Worker 自行退出。强停先请求释放脚本并让原生回调排空，最多等待 500 ms，再调用 terminate。额外等待 5 秒仍未收到退出事件时报告错误，保留 Worker 引用并禁止复用实例 ID。调整后并发恢复测试连续通过五轮。原生崩溃或进程 OOM 仍可能影响全部实例。阻塞测试与 IVM 死循环测试分别覆盖两条路径，无法保证每种原生故障都能恢复。
 
 ### 浏览器验证
 
-启用 --enable-eval，导入并运行 ../test/dist/test.fmap 及 test-fixtures/roundtrip.fmap。使用旧版 Play 静态客户端和 Chrome，两个独立客户端分别进入 test 与 dummy。每个客户端使用三条 WebSocket，共用 127.0.0.1:58646。lsof 仅见一个游戏 TCP 监听，检查 daemon 直接子进程数为 0。
+导入并运行 ../test/dist/test.fmap 及 test-fixtures/roundtrip.fmap。使用旧版 Play 静态客户端和 Chrome，两个独立客户端分别进入 test 与 dummy。每个客户端使用三条 WebSocket，共用 127.0.0.1:58646。lsof 仅见一个游戏 TCP 监听，检查 daemon 直接子进程数为 0。
 
 | 从浏览器导航开始 | 脚本可见玩家 | 脚本确认输入 |
 |---|---:|---:|
