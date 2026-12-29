@@ -18,6 +18,7 @@ import { LocalDerivedContentServer } from './content/local-derived-content';
 import { RedisBuildCache } from './utils/redis-build-cache';
 import { prebakeMap } from '@box/build-system/tasks/prebake';
 import { CachingContentServer } from '@box/content-server/caching-content-server';
+export { setTeleportAllocator } from './teleport/teleport-server';
 import { ContentSplitter } from '@box/content-server/content-split';
 import { createContentRouter } from '@box/content-server/content-host';
 import { FileSystemContentServer } from '@box/content-server/file-system-store-node';

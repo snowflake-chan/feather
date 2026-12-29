@@ -1,7 +1,7 @@
-import { parentPort, workerData } from 'node:worker_threads';
+import { MessageChannel, parentPort, workerData } from 'node:worker_threads';
 import { installSharedContentArena } from 'feather-engine/content-arena';
 import { getConfig } from 'feather-engine/config';
-import { startServer } from 'feather-engine/entry';
+import { setTeleportAllocator, startServer } from 'feather-engine/entry';
 import { createScriptServer } from 'feather-engine/ivm';
 import { buildMapConfig, resolveMapPaths } from './config';
 import { collectStats } from './stats';
@@ -14,6 +14,16 @@ const { spec, dataRoot, contentArena }: EngineInput = workerData;
 async function main() {
   if (contentArena) installSharedContentArena(contentArena);
   const config = buildMapConfig(await getConfig(), spec, dataRoot);
+  setTeleportAllocator((mapId, serverId) => new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.once('message', reply => {
+      port1.close();
+      if (reply.error) reject(Error(reply.error));
+      else resolve(reply.value);
+    });
+    port1.once('close', () => reject(Error('Teleport channel closed')));
+    port.postMessage({ type: 'teleport', mapId, serverId, port: port2 }, [port2]);
+  }));
   const scriptServer = createScriptServer(
     config.SCRIPT_MEMORY_LIMIT ?? 128,
     config.scriptTimeout ?? 5000,

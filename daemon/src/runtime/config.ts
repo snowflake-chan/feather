@@ -73,6 +73,8 @@ export function buildMapConfig(
     storagePath: paths.storagePath!,
     databaseUrl: spec.databaseUrl ?? `sqlite:///${sqlitePath}`,
     dataStorageDriver: 'sqlite',
+    storageMode: 'sqlite',
+    teleportAccess: true,
     dataStorageNamespace: spec.dataStorageNamespace ?? spec.id,
     groupStorageNamespace: volume,
     playerLimit: spec.limits?.players ?? base.playerLimit,

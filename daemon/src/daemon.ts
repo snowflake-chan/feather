@@ -278,6 +278,34 @@ export class Daemon implements DaemonHandle {
     return { ...record.status };
   }
 
+  private readonly teleportStarts = new Map<string, Promise<string>>();
+
+  private async allocateTeleport(mapId: string, requested: string) {
+    if (this._closed || !this._definitions.has(mapId)) throw Error('Map unavailable');
+    const instances = [...this._records.values()].filter(record => record.spec.mapId === mapId);
+    const target = requested
+      ? instances.find(record => record.spec.id === requested)
+      : instances.find(record => record.status.state === 'running') ??
+        instances.find(record => this.teleportStarts.has(record.spec.id)) ??
+        instances.find(record => record.status.state === 'stopped');
+    if (requested && !target) throw Error('Unknown instance for target map');
+    const id = target?.spec.id ?? mapId;
+    let pending = this.teleportStarts.get(id);
+    if (!pending) {
+      pending = (async () => {
+        if (!target) await this.createInstance(mapId);
+        await this.startMap(id);
+        return id;
+      })().finally(() => this.teleportStarts.delete(id));
+      this.teleportStarts.set(id, pending);
+    }
+    const serverId = await pending;
+    const record = this._records.get(serverId);
+    if (record?.spec.mapId !== mapId || record.status.state !== 'running' || record.busy)
+      throw Error('Target instance unavailable');
+    return { serverId, playHash: '/instances/' + serverId + '/' };
+  }
+
   public async startMap(id: string): Promise<Operation> {
     const record = this._requireMap(id);
     if (record.removing) throw new DaemonError('OPERATION_IN_PROGRESS', `removing instance: ${id}`);
@@ -676,6 +704,11 @@ export class Daemon implements DaemonHandle {
       spec: record.spec,
       dataRoot: this._options.dataDir!,
       contentArena: this._resolveContentArena(),
+      allocate: async (mapId, serverId) => {
+        if (record.workerId !== workerId || record.status.state !== 'running')
+          throw Error('Source instance unavailable');
+        return this.allocateTeleport(mapId, serverId);
+      },
       onStats: (stats) => {
         if (record.workerId === workerId) record.stats = stats;
       },

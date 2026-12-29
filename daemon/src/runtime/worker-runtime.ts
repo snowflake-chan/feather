@@ -18,6 +18,7 @@ export interface EngineInput {
 }
 interface Options extends EngineInput {
   onLog(stream: 'stdout' | 'stderr', message: string): void;
+  allocate(mapId: string, serverId: string): Promise<{ serverId: string; playHash: string }>;
   onStats(stats: MapStats): void;
   onExit(code: number): void;
 }
@@ -49,6 +50,12 @@ export class WorkerRuntime {
     worker.once('online', () => this._primeCpuBaseline());
     const ready = this.wait(0, 30000);
     worker.on('message', (msg) => {
+      if (msg.type === 'teleport') {
+        this.options.allocate(msg.mapId, msg.serverId).then(
+          value => msg.port.postMessage({ value }),
+          error => msg.port.postMessage({ error: String(error) }),
+        ).finally(() => msg.port.close());
+      }
       if (msg.type === 'ready') this.pending.get(0)?.finish();
       if (msg.type === 'stats') onStats(msg.stats);
       if (msg.type === 'reply')
