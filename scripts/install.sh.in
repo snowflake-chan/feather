@@ -3,7 +3,7 @@
 install_feather() (
  set -eu
  umask 077
- base=${FEATHER_RELEASE_BASE:-https://github.com/snowflake-chan/feather/releases/download/v@VERSION@}
+ base=${FEATHER_RELEASE_BASE:-https://dl.fe.createbetter.fun/feather/@VERSION@}
  prefix=${FEATHER_PREFIX:-"$HOME/.local/feather"}
  fail() { echo "Feather: $*" >&2; exit 1; }
  case "$prefix" in /*) ;; *) fail 'FEATHER_PREFIX must be absolute';; esac
@@ -23,7 +23,7 @@ install_feather() (
  trap 'if [ "$(readlink ../bin || true)" != "$dir/bin" ]; then rm -rf "../$dir"; fi' EXIT
  trap 'exit 1' INT TERM HUP
  fetch() {
-   curl -q -fsSL --retry 2 --proto '=https,file' --proto-redir '=https' "$1" -o "$2"
+   curl -q -fsSL --retry 3 --retry-all-errors --proto '=https,file' --proto-redir '=https' "$1" -o "$2"
    if command -v sha256sum >/dev/null; then actual=$(sha256sum "$2"); else actual=$(shasum -a 256 "$2"); fi
    [ "${actual%% *}" = "$3" ] || fail "SHA256 mismatch: $2"
  }
@@ -56,12 +56,131 @@ SH
  ./node --no-node-snapshot -e 'const r=require("module").createRequire(require.resolve("@snowflake-chan/feather"));r("isolated-vm");r("sharp");require("@snowflake-chan/feather")' || fail 'Native module check failed. Check Node ABI, CPU and libc.'
  bin/feather --version
  bin/featherd --version
+ changed=0
  if cmp -s SHA256SUMS ../bin/../SHA256SUMS && ../bin/feather --version >/dev/null && ../bin/featherd --version >/dev/null; then
    echo "Feather @VERSION@ already installed"
  else
+   changed=1
    ln -s "$dir/bin" next
    ./node -e 'require("fs").renameSync("next","../bin")'
  fi
- printf 'export PATH="%s/bin:$PATH"\n' "$prefix"
+ if [ "${FEATHER_AUTOSTART:-1}" = 1 ]; then
+   # Use the stable symlink so upgrades never pin the previous release.
+   case "$(uname -s)" in
+     Linux)
+       systemctl --user show-environment >/dev/null 2>&1 || fail 'No systemd user session. Sign in normally or install with FEATHER_AUTOSTART=0.'
+       units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+       mkdir -p "$units"
+       unit="$units/featherd.service"
+       # Quote paths with spaces and escape systemd specifiers.
+       exe=$(./node -e 'console.log(JSON.stringify(process.argv[1].replaceAll("%","%%").replaceAll("$", () => "$$")))' "$prefix/bin/featherd")
+       cat >featherd.service <<UNIT
+[Unit]
+Description=Feather game server
+
+[Service]
+ExecStart=$exe --port 0
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target
+UNIT
+       if ! cmp -s featherd.service "$unit"; then
+         install -m 600 featherd.service "$unit"
+         changed=1
+       fi
+       systemctl --user daemon-reload
+       systemctl --user enable featherd.service
+       if [ "$changed" = 1 ]; then
+         systemctl --user restart featherd.service
+       else
+         systemctl --user start featherd.service
+       fi
+       ;;
+     Darwin)
+       label=fun.createbetter.fe.featherd
+       domain="gui/$(id -u)"
+       agents="$HOME/Library/LaunchAgents"
+       mkdir -p "$agents" "$HOME/.feather"
+       plist="$agents/$label.plist"
+       plutil -create xml1 agent.plist
+       plutil -insert Label -string "$label" agent.plist
+       plutil -insert ProgramArguments -array agent.plist
+       plutil -insert ProgramArguments.0 -string "$prefix/bin/featherd" agent.plist
+       plutil -insert ProgramArguments.1 -string --port agent.plist
+       plutil -insert ProgramArguments.2 -string 0 agent.plist
+       plutil -insert EnvironmentVariables -dictionary agent.plist
+       plutil -insert EnvironmentVariables.HOME -string "$HOME" agent.plist
+       plutil -insert RunAtLoad -bool true agent.plist
+       plutil -insert KeepAlive -dictionary agent.plist
+       plutil -insert KeepAlive.SuccessfulExit -bool false agent.plist
+       plutil -insert StandardErrorPath -string "$HOME/.feather/featherd.log" agent.plist
+       if ! cmp -s agent.plist "$plist"; then
+         install -m 600 agent.plist "$plist"
+         changed=1
+       fi
+       if launchctl print "$domain/$label" >/dev/null 2>&1 && [ "$changed" = 1 ]; then
+         launchctl bootout "$domain/$label"
+       fi
+       if launchctl print "$domain/$label" >/dev/null 2>&1; then
+         launchctl kickstart "$domain/$label"
+       else
+         launchctl bootstrap "$domain" "$plist"
+       fi
+       ;;
+   esac
+   for i in $(seq 1 100); do
+     if "$prefix/bin/feather" ps >/dev/null 2>&1; then break; fi
+     sleep 0.1
+   done
+   "$prefix/bin/feather" ps >/dev/null || fail 'Feather service did not start'
+   echo 'Feather is running.'
+ fi
+ # A piped installer cannot change its parent shell. Configure future sessions.
+ if [ "${FEATHER_MODIFY_PATH:-1}" = 1 ]; then
+   ./node - "$prefix/bin" <<'JS'
+const fs = require('node:fs')
+const path = require('node:path')
+const { HOME, SHELL, ZDOTDIR, XDG_CONFIG_HOME } = process.env
+const bin = process.argv[2]
+const shell = path.basename(SHELL || 'sh')
+const files = []
+const quote = s => "'" + s.replaceAll("'", "'\\''") + "'"
+let command = 'export PATH=' + quote(bin) + ':"$PATH"'
+if (shell === 'zsh') {
+  files.push(path.join(ZDOTDIR || HOME, '.zshrc'))
+} else if (shell === 'bash') {
+  files.push(path.join(HOME, '.bashrc'))
+  const profiles = ['.bash_profile', '.bash_login', '.profile'].map(f => path.join(HOME, f))
+  files.push(profiles.find(f => fs.existsSync(f)) || profiles[2])
+} else if (shell === 'fish') {
+  files.push(path.join(XDG_CONFIG_HOME || path.join(HOME, '.config'), 'fish/conf.d/feather.fish'))
+  command = 'fish_add_path --path ' + quote(bin.replaceAll('\\', '\\\\'))
+} else {
+  files.push(path.join(HOME, '.profile'))
+}
+const marker = '# >>> Feather PATH >>>'
+const end = '# <<< Feather PATH <<<'
+const setup = shell === 'fish' ? command :
+  'case ":$PATH:" in *' + quote(':' + bin + ':') + '*) ;; *) ' + command + ' ;; esac'
+const block = [marker, setup, end].join('\n')
+for (const file of files) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  const start = old.indexOf(marker)
+  if (start === -1) {
+    fs.appendFileSync(file, '\n' + block + '\n')
+  } else {
+    const stop = old.indexOf(end, start)
+    if (stop === -1) throw Error('Incomplete Feather PATH block in ' + file)
+    const updated = old.slice(0, start) + block + old.slice(stop + end.length)
+    if (old !== updated) fs.writeFileSync(file, updated)
+  }
+}
+console.log('Open a new terminal to use feather, or run this now:\n' + command)
+JS
+ fi
 )
 install_feather

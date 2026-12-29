@@ -1,41 +1,29 @@
 #!/bin/sh
-# Run from the repository root with the matching Boxie feed directory.
+# Run from the repository root.
 set -eu
 version=$(node -p "require('./package.json').version")
-feed=$(cd "${1:?expected directory containing feather.tgz and pnpm-lock.yaml}" && pwd)
-mkdir -p "${2:?expected output directory}"
-out=$(cd "$2" && pwd)
+mkdir -p "${1:?expected output directory}"
+out=$(cd "$1" && pwd)
 [ "$(pnpm -v)" = 10.15.0 ]
 work=$(mktemp -d "$out/.build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-cp "$feed/feather.tgz" "$feed/pnpm-lock.yaml" "$work/"
+pnpm build
+node scripts/pack-runtime.cjs "$work/package"
+(cd "$work/package" && npm pack --ignore-scripts --silent --pack-destination "$work")
+mv "$work/snowflake-chan-feather-$version.tgz" "$work/feather.tgz"
+# Seed pnpm with locked resolutions, excluding workspace importers and their links.
+awk '/^importers:/ { skip=1 } /^packages:/ { skip=0 } !skip' pnpm-lock.yaml > "$work/pnpm-lock.yaml"
 cp test-fixtures/roundtrip.fmap "$work/demo.fmap"
 (
  cd "$work"
- # The original Boxie lock has stale version metadata but the correct integrity.
- tar -xOzf feather.tgz package/package.json > manifest.json
- node - "$version" <<'JS'
-const fs = require('fs'), crypto = require('crypto'), pkg = require('./manifest.json')
-const version = process.argv[2]
-const integrity = crypto.createHash('sha512').update(fs.readFileSync('feather.tgz')).digest('base64')
-const lock = fs.readFileSync('pnpm-lock.yaml','utf8')
-if (pkg.name !== '@snowflake-chan/feather' || pkg.version !== version ||
-    !lock.includes('sha512-'+integrity+', tarball: file:feather.tgz')) throw Error('runtime/lock mismatch')
-fs.writeFileSync('pnpm-lock.yaml', lock.replace(/(tarball: file:feather\.tgz}\n    version: )0\.1\.1\n/, '$1'+version+'\n'))
-JS
  echo '{"private":true,"dependencies":{"@snowflake-chan/feather":"file:feather.tgz"},"pnpm":{"supportedArchitectures":{"os":["darwin","linux"],"cpu":["arm64","x64"],"libc":["glibc"]}}}' >package.json
- pnpm install --store-dir "$work/store" --ignore-workspace --frozen-lockfile --ignore-scripts --package-import-method=copy
- node - "$version" <<'JS'
+ pnpm install --ignore-workspace --lockfile-only --no-frozen-lockfile --ignore-scripts
+ pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts --package-import-method=copy
+ node <<'JS'
 const fs = require('fs')
-const root = 'node_modules/@snowflake-chan/feather/'
-// Older feeds shipped stale literals. Current builds read the package manifest directly.
-if (fs.readFileSync(root+'daemon/dist/main.js','utf8').includes('featherd 0.1.1')) {
-  for (const [file,old] of [['daemon/dist/main.js','featherd 0.1.1'],['daemon/dist/daemon.js',"const VERSION = '0.1.1'"],['engine/dist/src/createServer.js',"BOX_ENGINE_VERSION || '0.1.1'"]]) {
-    const src = fs.readFileSync(root+file,'utf8')
-    if (!src.includes(old)) throw Error('unexpected version in '+file)
-    fs.writeFileSync(root+file,src.replace(old,old.replace('0.1.1',process.argv[2])))
-  }
-}
+const integrity = require('crypto').createHash('sha512').update(fs.readFileSync('feather.tgz')).digest('base64')
+if (!fs.readFileSync('pnpm-lock.yaml', 'utf8').includes('sha512-'+integrity+', tarball: file:feather.tgz'))
+  throw Error('runtime/lock mismatch')
 for (const target of ['darwin-arm64','linux-arm64','linux-x64']) {
   const req = require('module').createRequire(require.resolve('@snowflake-chan/feather'))
   const dir = require('path').dirname(req.resolve('isolated-vm'))
@@ -51,7 +39,7 @@ for target in darwin-arm64 linux-arm64 linux-amd64; do
 done
 (
  cd "$work"
- shasum -a 256 runtime.tgz feather-* > SHA256SUMS
+ shasum -a 256 runtime.tgz feather.tgz pnpm-lock.yaml feather-* > SHA256SUMS
 )
 sed "s/@SUMS@/$(shasum -a 256 "$work/SHA256SUMS" | cut -d' ' -f1)/;s/@VERSION@/$version/g" scripts/install.sh.in > "$work/install.sh"
-mv "$work"/feather-* "$work/runtime.tgz" "$work/SHA256SUMS" "$work/install.sh" "$out/"
+mv "$work/feather.tgz" "$work/pnpm-lock.yaml" "$work"/feather-* "$work/runtime.tgz" "$work/SHA256SUMS" "$work/install.sh" "$out/"

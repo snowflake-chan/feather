@@ -4,12 +4,17 @@ version=$(awk -F '"' '/"version":/ {print $4; exit}' "$(dirname "$0")/../package
 test -n "$version"
 cd "${1:?pass the generated release directory}"
 export HOME=$(mktemp -d /tmp/feather.XXXXXXXX)
+export FEATHER_AUTOSTART=0
+export SHELL=/bin/bash
+unset ZDOTDIR XDG_CONFIG_HOME
 export FEATHER_RELEASE_BASE="file://$PWD"
 export FEATHER_PREFIX="$HOME/local install"
-export PATH="$FEATHER_PREFIX/bin:$PATH"
+
 unset FEATHER_SOCKET FEATHER_DATA_ROOT FEATHER_DATA_DIR
 echo "Test HOME: $HOME"
 sh install.sh
+. "$HOME/.bashrc"
+test "$(command -v feather)" = "$FEATHER_PREFIX/bin/feather"
 test "$(feather --version)" = "feather $version"
 test "$(featherd --version)" = "featherd $version"
 featherd --port 0 >"$HOME/server.log" 2>&1 &
@@ -28,6 +33,7 @@ check() {
 check
 old=$(readlink "$FEATHER_PREFIX/bin")
 curl -fsSL "$FEATHER_RELEASE_BASE/install.sh" | sh
+test "$(grep -c '^# >>> Feather PATH >>>' "$HOME/.bashrc")" = 1
 cp SHA256SUMS "$HOME/"
 for cli in feather-*; do echo bad >"$HOME/$cli"; done
 if FEATHER_RELEASE_BASE="file://$HOME" sh install.sh; then exit 1; fi

@@ -1,0 +1,43 @@
+name: Install smoke test
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: sh scripts/build-installer.sh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feather-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: feather-release
+          path: release
+      - run: cd release && sha256sum -c SHA256SUMS
+      - run: sh tests/install.sh release
+      - name: Verify systemd user service on the disposable runner
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          timeout 30 bash -c 'until systemctl --user show-environment >/dev/null; do sleep 1; done'
+          sh tests/install-systemd.sh release
