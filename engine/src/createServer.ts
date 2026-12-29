@@ -180,9 +180,6 @@ export async function createGameServer(spec: {
   // set up sql stuff
   let sql: CommonSQL = new MockSQL();
   switch (serverConfig.storageMode.toLowerCase()) {
-    case 'sqlite':
-      spec.logger.warn('Using deprecated sqlite3 database.');
-      break;
     case 'sqljs':
       sql = new SQLJS();
       await (<SQLJS>sql).init(serverConfig.CDN_PATH);

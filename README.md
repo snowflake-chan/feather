@@ -209,3 +209,20 @@ Feather Hub 为 Feather 官方提供的公共服务，我们并不强制服主�
 | 2 | 567 MiB | 1,131 MiB | 50% |
 | 4 | 815 MiB | 1,720 MiB | 53% |
 | 8 | 1,460 MiB | 2,929 MiB | 50% |
+
+## 地图脚本兼容性
+
+```js
+// dungeon 是已通过 feather load 导入的地图 ID，player 是玩家实体。
+const { serverId } = await world.teleport("dungeon", [player])
+```
+
+Feather 优先复用目标地图的运行中实例，其次启动已停止的实例。如果还没有实例，Feather 会创建并启动默认实例。第三个参数可指定目标地图已有的实例 ID。传送成功表示服务端已发出跳转消息。客户端需要按 `playHash` 中的同源路径 `/instances/<serverId>/` 重新申请会话并连接。
+
+```js
+await db.sql`CREATE TABLE IF NOT EXISTS scores (name TEXT PRIMARY KEY, score INTEGER)`
+await db.sql`INSERT OR REPLACE INTO scores VALUES (${name}, ${score})`
+const rows = await db.sql`SELECT score FROM scores WHERE name = ${name}`
+```
+
+`db.sql` 使用原生 SQLite，支持参数绑定、`await` 和 `for await`。每次调用执行一条语句，不支持 `ATTACH`、`DETACH`、`VACUUM` 和 `PRAGMA`。共享 Volume 的实例共享 SQL 表。停服备份时请同时保留 `volumes/<volume>.db`（数据空间）和 `volumes/<volume>.db.sql`（脚本 SQL）。

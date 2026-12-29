@@ -1,12 +1,12 @@
 {
   "name": "feather",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "packageManager": "pnpm@10.15.0",
   "scripts": {
     "build": "pnpm --filter feather-engine build && pnpm --filter @feather/daemon build && mkdir -p bin && cd cli && go build -ldflags \"-X main.version=$npm_package_version\" -o ../bin/feather .",
     "test": "node --no-node-snapshot tests/ivm.mjs && node tests/sqljs.mjs && node tests/backpressure.mjs && node tests/blocked.mjs && pnpm --filter feather-engine check:shutdown && pnpm --filter feather-engine check:sqlite-storage && pnpm test:go && pnpm test:daemon && pnpm test:runtime && node --no-node-snapshot tests/cli.mjs && pnpm test:import && pnpm test:lifecycle && node --no-node-snapshot tests/recovery.mjs",
-    "test:runtime": "node tests/runtime.mjs",
+    "test:runtime": "node tests/runtime.mjs && node --no-node-snapshot tests/compat.mjs",
     "test:idle": "FEATHER_IDLE_TEST_MS=1200000 node tests/runtime.mjs",
     "bench": "node --no-node-snapshot tests/bench.mjs",
     "test:go": "(cd sdk && FEATHER_TEST_DAEMON=1 go test -count=1 ./...) && (cd cli && go test ./...)",

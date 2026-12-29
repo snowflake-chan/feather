@@ -9,6 +9,12 @@ import { TeleportScriptProtocol } from './teleport-script-protocol';
 
 type AllocateResult = { playHash: string; serverId: string };
 
+// Each Feather worker hosts one engine.
+let localAllocator: ((mapId: string, serverId: string) => Promise<AllocateResult>) | undefined;
+export function setTeleportAllocator(allocate: NonNullable<typeof localAllocator>) {
+  localAllocator = allocate;
+}
+
 export class TeleportServer {
   public scriptProtocol: MuServerProtocol<typeof TeleportScriptProtocol>;
   public netProtocol: MuServerProtocol<typeof TeleportProtocol>;
@@ -35,20 +41,20 @@ export class TeleportServer {
             return;
           }
 
-          const connections: GameServerState['connectionSet'] = [];
+          const sessions = new Set<string>();
           const subjectIds: string[] = [];
           for (const playerId of playerIds) {
             const connection = getById(state.connectionSet, playerId);
             const playerInfo = getById(state.serverPlayers, playerId);
             const subjectId = connection?.sessionData.fingerPrint || '';
-            if (!connection || !playerInfo || !playerInfo.userId || !subjectId) {
+            if (!connection || !playerInfo || (!localAllocator && (!playerInfo.userId || !subjectId))) {
               client.message.teleportError({
                 handle,
                 error: this.formatError('PLAYER_OFFLINE'),
               });
               return;
             }
-            connections.push(connection);
+            sessions.add(connection.sessionId);
             subjectIds.push(subjectId);
           }
 
@@ -65,9 +71,12 @@ export class TeleportServer {
               throw new Error('传送服务返回的数据不完整');
             }
 
-            for (const connection of connections) {
-              const netClient = this.netProtocol.clients[connection.sessionId];
-              if (!netClient) continue;
+            const clients = [...sessions].map(id => this.netProtocol.clients[id]);
+            if (clients.some(client => !client)) {
+              client.message.teleportError({ handle, error: this.formatError('PLAYER_OFFLINE') });
+              return;
+            }
+            for (const netClient of clients) {
               if (state.settings.mode === 'edit') {
                 netClient.message.editTeleport(data.playHash);
               } else {
@@ -100,6 +109,7 @@ export class TeleportServer {
     serverId: string;
     mode: string;
   }): Promise<AllocateResult> {
+    if (localAllocator) return localAllocator(body.targetMapId, body.serverId);
     const baseURL = process.env.BOX_TELEPORT_CONTROL_URL || '';
     const token = process.env.BOX_TELEPORT_INTERNAL_TOKEN || '';
     if (!baseURL || !token) {

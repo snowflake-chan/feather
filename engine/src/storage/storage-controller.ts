@@ -15,6 +15,7 @@ import {
   StorageClientSetSchema,
 } from './storage-schema';
 import { Semaphore } from '@box/utils/semaphore';
+import { nativeSQL } from './native-sql';
 import path from 'node:path';
 import { SqliteDataStorage } from './sqlite-data-storage';
 import { DisabledDataStorage } from './disabled-data-storage';
@@ -62,8 +63,12 @@ export class StorageController {
       const sqlitePath =
         sqliteFromUrl ||
         path.join(config.dataStoragePath || config.storagePath, 'data.sqlite');
+      const filename = sqlitePath === ':memory:' ? sqlitePath : path.resolve(sqlitePath);
+      if (config.storageMode === 'sqlite') {
+        this.state.storage.sql = nativeSQL(filename === ':memory:' ? filename : filename + '.sql');
+      }
       this.dbServer = new SqliteDataStorage({
-        path: sqlitePath === ':memory:' ? sqlitePath : path.resolve(sqlitePath),
+        path: filename,
         projectNamespace,
         groupNamespace,
         mode: config.mode,
