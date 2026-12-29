@@ -17,7 +17,7 @@ async function main() {
     return;
   }
   if (argv.length === 1 && argv[0] === '--version') {
-    console.log('featherd 0.1.1');
+    console.log('featherd 0.1.2');
     return;
   }
   const tool = process.argv[2];

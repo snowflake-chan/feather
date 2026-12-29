@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var version = "0.1.1"
+var version = "0.1.2"
 
 type cliError struct {
 	code string

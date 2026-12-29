@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+cd "${1:?pass the generated release directory}"
+export HOME=$(mktemp -d /tmp/feather.XXXXXXXX)
+export FEATHER_RELEASE_BASE="file://$PWD"
+export FEATHER_PREFIX="$HOME/local install"
+export PATH="$FEATHER_PREFIX/bin:$PATH"
+unset FEATHER_SOCKET FEATHER_DATA_ROOT FEATHER_DATA_DIR FEATHER_ENABLE_EVAL
+echo "Test HOME: $HOME"
+sh install.sh
+test "$(feather --version)" = 'feather 0.1.2'
+test "$(featherd --version)" = 'featherd 0.1.2'
+featherd --port 0 >"$HOME/server.log" 2>&1 &
+pid=$!
+trap 'kill -TERM "$pid"; wait "$pid"' EXIT
+for i in $(seq 1 100); do
+ if feather ps >/dev/null 2>&1; then break; fi
+ sleep 0.1
+done
+feather up "$FEATHER_PREFIX/bin/demo.fmap" --name demo
+feather ps
+url=$(feather --json ps | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).data[0].url')
+check() {
+ test "$(curl -fsS -o /dev/null -w '%{http_code}' "${url%/}/api/health-check")" = 200
+}
+check
+old=$(readlink "$FEATHER_PREFIX/bin")
+curl -fsSL "$FEATHER_RELEASE_BASE/install.sh" | sh
+cp SHA256SUMS "$HOME/"
+for cli in feather-*; do echo bad >"$HOME/$cli"; done
+if FEATHER_RELEASE_BASE="file://$HOME" sh install.sh; then exit 1; fi
+test "$old" = "$(readlink "$FEATHER_PREFIX/bin")"
+test "$(find "$FEATHER_PREFIX" -type d -name 'release.????????' | wc -l)" -eq 1
+check
+feather stop demo
+feather load --replace "$FEATHER_PREFIX/bin/demo.fmap"
+feather maps
